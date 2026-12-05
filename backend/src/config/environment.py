@@ -16,6 +16,10 @@ class Config(DatabaseConfig):
     MAIL_SUPPRESS_SEND = os.environ.get('MAIL_SUPPRESS_SEND', 'true').lower() == 'true'
 
     # Application settings
+    APP_BASE_URL = os.environ.get('APP_BASE_URL', '').rstrip('/')
+    BREVO_API_KEY = os.environ.get('BREVO_API_KEY')
+    RESEND_API_KEY = os.environ.get('RESEND_API_KEY')
+    SENDGRID_API_KEY = os.environ.get('SENDGRID_API_KEY')
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB max file size
     UPLOAD_FOLDER = os.path.join(FRONTEND_DIR, 'public', 'uploads')
     ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg'}

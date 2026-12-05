@@ -209,9 +209,14 @@ def forgot_password():
         user = User.query.filter_by(email=email).first() if email else None
         if user:
             token = _get_reset_serializer().dumps(user.email, salt=RESET_TOKEN_SALT)
-            reset_url = url_for('auth.reset_password', token=token, _external=True)
+            from backend.src.services.email_notifications import (
+                has_email_transport_configured,
+                resolve_app_url,
+                send_email_message,
+            )
+            reset_url = resolve_app_url(f'/auth/reset-password/{token}')
             sender = current_app.config.get('MAIL_DEFAULT_SENDER') or current_app.config.get('MAIL_USERNAME')
-            if sender and current_app.config.get('MAIL_PASSWORD'):
+            if has_email_transport_configured(current_app):
                 try:
                     msg = Message(
                         'Smart-Elect Password Reset',
@@ -219,7 +224,7 @@ def forgot_password():
                         sender=sender,
                         body=f'Use the following link to reset your password (valid for 1 hour): {reset_url}',
                     )
-                    mail.send(msg)
+                    send_email_message(current_app._get_current_object(), msg)
                 except Exception as exc:
                     logger.error(f"Failed to send password reset email: {exc}")
             else:

@@ -432,3 +432,82 @@ def test_admin_manage_users_unverify_and_delete():
         with app.app_context():
             assert db.session.get(User, vid) is None
             assert verify_audit_chain()['valid'] is True
+
+
+def test_election_notifications_dynamic_url_and_https_email_api(monkeypatch):
+    import json
+    from flask_mail import Message
+    from backend.src.models.notification import Notification
+    from backend.src.services import email_notifications
+
+    class MailConfig(TestConfig):
+        APP_BASE_URL = 'https://chanagoudasp.pythonanywhere.com/'
+        BREVO_API_KEY = 'test-brevo-key'
+        MAIL_DEFAULT_SENDER = 'sender@example.com'
+        MAIL_SUPPRESS_SEND = False
+        TESTING = False
+
+    captured_calls = []
+
+    class DummyResp:
+        status = 201
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(req, timeout=15):
+        captured_calls.append({
+            'url': req.full_url,
+            'headers': dict(req.header_items()),
+            'body': json.loads(req.data.decode('utf-8')),
+        })
+        return DummyResp()
+
+    monkeypatch.setattr(email_notifications.urllib.request, 'urlopen', fake_urlopen)
+
+    app = create_app(MailConfig)
+    with app.app_context():
+        db.create_all()
+        verified_voter = User(email='v1@example.com', first_name='Ver', last_name='Voter', national_id='V100', is_verified=True)
+        verified_voter.set_password('Pass123')
+        unverified_voter = User(email='v2@example.com', first_name='Unv', last_name='Voter', national_id='V101', is_verified=False)
+        unverified_voter.set_password('Pass123')
+        now = datetime.now()
+        el = Election(title='Mail Test Election', description='Desc', start_date=now + timedelta(hours=1), end_date=now + timedelta(hours=5), is_active=True)
+        db.session.add_all([verified_voter, unverified_voter, el])
+        db.session.commit()
+
+        assert email_notifications.resolve_app_url('/auth/login') == 'https://chanagoudasp.pythonanywhere.com/auth/login'
+
+        vote_url = email_notifications.resolve_app_url(f'/election/{el.id}')
+        announcement_msg = 'A new election "Mail Test Election" has been scheduled.'
+        rendered = app.jinja_env.get_template('email/new_election.html').render(
+            user=verified_voter,
+            election=el,
+            announcement_message=announcement_msg,
+            vote_url=vote_url,
+            login_url=email_notifications.resolve_app_url('/auth/login'),
+        )
+        assert f'https://chanagoudasp.pythonanywhere.com/election/{el.id}' in rendered
+        assert 'Vote Now' in rendered
+        assert 'Mail Test Election' in rendered and 'has been scheduled.' in rendered
+        assert '127.0.0.1:5000' not in rendered
+
+        msg = Message(
+            subject='Test',
+            recipients=[verified_voter.email],
+            sender='sender@example.com',
+            html=rendered,
+        )
+        email_notifications.send_email_message(app, msg)
+        assert len(captured_calls) == 1
+        assert captured_calls[0]['url'] == 'https://api.brevo.com/v3/smtp/email'
+        assert captured_calls[0]['body']['to'] == [{'email': 'v1@example.com'}]
+
+        # notify_new_election creates in-app notification for verified voter only
+        monkeypatch.setattr(email_notifications.threading, 'Thread', lambda *a, **kw: type('T', (), {'start': lambda self: None})())
+        email_notifications.notify_new_election(el)
+        notifs = Notification.query.all()
+        assert len(notifs) == 1
+        assert notifs[0].user_id == verified_voter.id

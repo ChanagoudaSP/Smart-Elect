@@ -29,13 +29,18 @@
                     <h1 style="margin: 16px 0 6px 0; font-size: 24px; font-weight: 800; color: #ffffff; letter-spacing: -0.02em;">
                       Smart-Elect Voting Portal
                     </h1>
-                    <p style="margin: 0; font-size: 14px; color: #94a3b8;">
+                    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #94a3b8;">
                       {% if is_admin_copy %}
-                        Admin Broadcast Confirmation
+                        Admin Broadcast Confirmation &mdash; your new election announcement has been queued for <strong>{{ voter_count or 0 }}</strong> verified voters.
                       {% else %}
-                        Hello <strong>{{ user.first_name if user and user.first_name else 'Voter' }}</strong>, a new election has been scheduled.
+                        Hello <strong>{{ user.first_name if user and user.first_name else 'Voter' }}</strong>,
                       {% endif %}
                     </p>
+                    {% if not is_admin_copy %}
+                    <div style="margin-top: 14px; padding: 14px 16px; background-color: rgba(16, 185, 129, 0.08); border-left: 3px solid #10b981; border-radius: 8px; font-size: 13px; line-height: 1.6; color: #cbd5e1;">
+                      {{ announcement_message or ('A new election "' ~ election.title ~ '" has been announced on Smart-Elect. Review the details below and click Vote Now to participate.') }}
+                    </div>
+                    {% endif %}
                   </td>
                 </tr>
               </table>
@@ -91,16 +96,20 @@
           <!-- Call to Action Button -->
           <tr>
             <td align="center" style="padding: 8px 32px 32px 32px;">
+              {% set target_url = (admin_url if is_admin_copy else vote_url) or login_url or 'http://127.0.0.1:5000/auth/login' %}
               <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                   <td align="center" style="border-radius: 10px; background-color: #10b981;">
-                    <a href="http://127.0.0.1:5000/auth/login" target="_blank" style="display: inline-block; padding: 12px 28px; font-size: 14px; font-weight: 700; color: #0b1120; text-decoration: none; border-radius: 10px;">
-                      Login to Smart-Elect Portal &rarr;
+                    <a href="{{ target_url }}" target="_blank" style="display: inline-block; padding: 13px 32px; font-size: 14px; font-weight: 800; color: #0b1120; text-decoration: none; border-radius: 10px;">
+                      {% if is_admin_copy %}Open Admin Dashboard &rarr;{% else %}Vote Now &rarr;{% endif %}
                     </a>
                   </td>
                 </tr>
               </table>
-              <p style="margin: 16px 0 0 0; font-size: 11px; color: #64748b; line-height: 1.5;">
+              <p style="margin: 12px 0 0 0; font-size: 11px; color: #94a3b8; word-break: break-all;">
+                If the button does not open, visit: <a href="{{ target_url }}" target="_blank" style="color: #34d399; text-decoration: underline;">{{ target_url }}</a>
+              </p>
+              <p style="margin: 14px 0 0 0; font-size: 11px; color: #64748b; line-height: 1.5;">
                 Biometric Face Authentication &amp; SHA-256 Hash-Chained Audit Ledger Active.
               </p>
             </td>
