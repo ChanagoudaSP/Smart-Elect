@@ -27,8 +27,6 @@
         const startButton = document.getElementById('startCamera');
         const captureButton = document.getElementById('capturePhoto');
         const retakeButton = document.getElementById('retakePhoto');
-        const uploadButton = document.getElementById('uploadFaceBtn');
-        const fileInput = document.getElementById('faceFileInput');
         const capturedImage = document.getElementById('capturedImage');
         const faceDataInput = document.getElementById('face_data');
         const faceDetectionStatus = document.getElementById('faceDetectionStatus');
@@ -102,13 +100,16 @@
                 if (resp.ok && result.ok) {
                     faceDataInput.value = imageData;
                     setStatus(faceDetectionStatus, 'success', readyMessage);
+                    if (typeof opts.onValidFace === 'function') opts.onValidFace(imageData);
                 } else {
                     faceDataInput.value = '';
                     setStatus(faceDetectionStatus, 'error', result.message || 'No clear face detected. Please retake.');
+                    if (typeof opts.onClearFace === 'function') opts.onClearFace();
                 }
             } catch (err) {
                 faceDataInput.value = imageData;
                 setStatus(faceDetectionStatus, 'info', 'Photo captured. Server will verify on submit.');
+                if (typeof opts.onValidFace === 'function') opts.onValidFace(imageData);
             }
         }
 
@@ -127,7 +128,7 @@
 
         startButton.addEventListener('click', async function() {
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                setStatus(faceDetectionStatus, 'error', 'Camera API unavailable in this browser. Use Upload Photo instead.');
+                setStatus(faceDetectionStatus, 'error', 'Camera API unavailable in this browser. Please allow camera access or use HTTPS.');
                 return;
             }
             try {
@@ -150,7 +151,7 @@
                     detectionInterval = setInterval(detectFacesLoop, 180);
                 }
             } catch (err) {
-                setStatus(faceDetectionStatus, 'error', 'Camera permission denied or unavailable. You can upload a photo instead.');
+                setStatus(faceDetectionStatus, 'error', 'Camera permission denied or unavailable. Please allow camera access and try again.');
             }
         });
 
@@ -163,36 +164,9 @@
             await validateSnapshotWithServer(imageData);
         });
 
-        if (uploadButton && fileInput) {
-            uploadButton.addEventListener('click', function() {
-                fileInput.click();
-            });
-            fileInput.addEventListener('change', function() {
-                const file = fileInput.files && fileInput.files[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = function(ev) {
-                    const img = new Image();
-                    img.onload = async function() {
-                        const maxWidth = 640;
-                        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-                        canvas.width = Math.round(img.width * scale);
-                        canvas.height = Math.round(img.height * scale);
-                        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-                        const imageData = canvas.toDataURL('image/jpeg', 0.92);
-                        showCapturedPreview(imageData);
-                        await validateSnapshotWithServer(imageData);
-                    };
-                    img.src = ev.target.result;
-                };
-                reader.readAsDataURL(file);
-            });
-        }
-
         retakeButton.addEventListener('click', function() {
             stopStream();
             faceDataInput.value = '';
-            if (fileInput) fileInput.value = '';
             if (capturedImage) {
                 capturedImage.src = '';
                 capturedImage.classList.add('hidden');
@@ -201,6 +175,7 @@
             startButton.classList.remove('hidden');
             if (faceOverlay) faceOverlay.classList.add('hidden');
             if (faceDetectionStatus) faceDetectionStatus.classList.add('hidden');
+            if (typeof opts.onClearFace === 'function') opts.onClearFace();
         });
     }
 

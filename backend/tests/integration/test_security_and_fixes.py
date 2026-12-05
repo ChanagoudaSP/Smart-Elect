@@ -222,6 +222,17 @@ def test_face_recognition_capture_without_camera_and_decode(monkeypatch):
     assert ok is False and enc is None
     assert fr.decode_base64_image('invalid-data') is None
 
+    # Shifted / zoomed facial variation passes while inverted face fails
+    import numpy as np
+    ys, xs = np.mgrid[0:100, 0:100]
+    base_face = ((np.sin(xs / 6.0) * 60 + np.cos(ys / 5.0) * 60 + 128)).clip(0, 255).astype(np.uint8)
+    shifted_face = np.roll(base_face, (4, 3), axis=(0, 1))
+    inverted_face = (255 - base_face).astype(np.uint8)
+    matched, _, _ = fr.verify_encodings(base_face, shifted_face)
+    rejected, _, _ = fr.verify_encodings(base_face, inverted_face)
+    assert matched is True
+    assert rejected is False
+
 
 def test_admin_dashboard_cycle_filter_and_turnout_modes():
     app = create_app(TestConfig)
@@ -361,3 +372,63 @@ def test_auth_green_flash_and_face_registration_login(monkeypatch):
         assert good_login.status_code == 200
         assert b'Biometric face verification passed' in good_login.data
         assert b'bg-emerald-600' in good_login.data
+
+
+def test_admin_manage_users_unverify_and_delete():
+    from backend.src.models.notification import Notification
+    from backend.src.models.query import Query
+
+    app = create_app(TestConfig)
+    with app.app_context():
+        admin = User(email='adm_u@example.com', first_name='Adm', last_name='User', national_id='ADMU01', is_admin=True, is_verified=True)
+        admin.set_password('AdminPass123')
+        voter = User(email='vot_u@example.com', first_name='Vot', last_name='User', national_id='VOTU01', is_verified=True)
+        voter.set_password('VoterPass123')
+        now = datetime.now()
+        el = Election(title='Del Poll', description='D', start_date=now - timedelta(hours=1), end_date=now + timedelta(hours=2), is_active=True)
+        db.session.add_all([admin, voter, el])
+        db.session.commit()
+
+        cand = Candidate(name='C1', party='P1', bio='B', election_id=el.id, verified=True)
+        db.session.add(cand)
+        db.session.commit()
+
+        db.session.add(Vote(user_id=voter.id, election_id=el.id, candidate_id=cand.id))
+        db.session.add(Notification(user_id=voter.id, title='Hi', message='Msg'))
+        db.session.add(Query(user_id=voter.id, message='Help?'))
+        db.session.commit()
+        record_audit(action='TEST_USER_EVENT', user_id=voter.id, entity_type='User', entity_id=voter.id, details='Created')
+        vid, aid = voter.id, admin.id
+
+    with app.test_client() as client:
+        client.post('/auth/login', data={'email': 'adm_u@example.com', 'password': 'AdminPass123'})
+
+        # Unverify button present on verified user
+        page = client.get('/admin/users')
+        assert page.status_code == 200
+        assert b'Unverify' in page.data and b'Delete' in page.data
+
+        # Unverify verified voter
+        r_unv = client.post(f'/admin/user/{vid}/unverify', follow_redirects=True)
+        assert r_unv.status_code == 200
+        assert b'has been unverified' in r_unv.data
+        with app.app_context():
+            assert db.session.get(User, vid).is_verified is False
+
+        # Re-approve voter
+        r_ver = client.post(f'/admin/user/{vid}/verify', follow_redirects=True)
+        assert r_ver.status_code == 200
+        with app.app_context():
+            assert db.session.get(User, vid).is_verified is True
+
+        # Admin cannot unverify or delete themselves
+        assert b'cannot unverify your own' in client.post(f'/admin/user/{aid}/unverify', follow_redirects=True).data
+        assert b'cannot remove your own' in client.post(f'/admin/user/{aid}/remove', follow_redirects=True).data
+
+        # Delete voter cleanly despite Vote, Notification, Query, and AuditLog rows
+        r_del = client.post(f'/admin/user/{vid}/remove', follow_redirects=True)
+        assert r_del.status_code == 200
+        assert b'has been deleted' in r_del.data
+        with app.app_context():
+            assert db.session.get(User, vid) is None
+            assert verify_audit_chain()['valid'] is True

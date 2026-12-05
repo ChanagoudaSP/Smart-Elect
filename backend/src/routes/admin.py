@@ -419,6 +419,23 @@ def verify_user(id):
         flash(f"{user.first_name} {user.last_name} is already verified.", "info")
     return redirect(url_for('admin.manage_users'))
 
+
+@bp.route('/user/<int:id>/unverify', methods=['POST'])
+@login_required
+@admin_required
+def unverify_user(id):
+    user = db.get_or_404(User, id)
+    if user == current_user:
+        flash('You cannot unverify your own account.', 'error')
+        return redirect(url_for('admin.manage_users'))
+    if user.is_verified:
+        user.is_verified = False
+        db.session.commit()
+        flash(f"{user.first_name} {user.last_name} has been unverified.", "success")
+    else:
+        flash(f"{user.first_name} {user.last_name} is already unverified.", "info")
+    return redirect(url_for('admin.manage_users'))
+
 @bp.route('/candidate/<int:id>/verify', methods=['POST'])
 @login_required
 @admin_required
@@ -563,19 +580,24 @@ def respond_query(query_id):
 @login_required
 @admin_required
 def remove_user(id):
+    from backend.src.models.notification import Notification
+
     user = db.get_or_404(User, id)
     if user == current_user:
         flash('You cannot remove your own account.', 'danger')
         return redirect(url_for('admin.manage_users'))
 
     try:
+        Notification.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+        Query.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+        Vote.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         db.session.delete(user)
         db.session.commit()
-        flash(f'User {user.email} has been removed.', 'success')
+        flash(f'User {user.email} has been deleted.', 'success')
     except Exception as e:
         db.session.rollback()
         logger.error(f"Error removing user {user.email}: {str(e)}")
-        flash('An error occurred while removing the user.', 'danger')
+        flash('An error occurred while deleting the user.', 'danger')
     return redirect(url_for('admin.manage_users'))
 
 # Cryptographic Audit Ledger & Traceability Routes (Module 10)

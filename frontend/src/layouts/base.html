@@ -377,6 +377,20 @@
             setSystemTheme(targetTheme);
         }
 
+        function togglePasswordVisibility(btn) {
+            if (!btn || !btn.parentElement) return;
+            const input = btn.parentElement.querySelector('input');
+            const icon = btn.querySelector('i');
+            if (!input) return;
+            const showing = input.type === 'text';
+            input.type = showing ? 'password' : 'text';
+            if (icon) {
+                icon.classList.toggle('fa-eye', showing);
+                icon.classList.toggle('fa-eye-slash', !showing);
+            }
+            btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+        }
+
         function setSystemTheme(theme) {
             localStorage.setItem('smart_elect_theme', theme);
             if (theme === 'dark') {

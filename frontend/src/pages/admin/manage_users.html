@@ -96,12 +96,21 @@
                         </td>
                         <td class="px-6 py-4 text-right">
                             <div class="flex items-center justify-end gap-2">
+                                {% if not user.is_verified %}
                                 <form method="POST" action="{{ url_for('admin.verify_user', id=user.id) }}" class="inline">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn-vireo-secondary text-xs py-1 px-2.5">
-                                        {% if user.is_verified %}Re-verify{% else %}Approve{% endif %}
+                                    <button type="submit" class="btn-vireo-secondary text-xs py-1 px-2.5 text-emerald-500 hover:bg-emerald-500/10">
+                                        Approve
                                     </button>
                                 </form>
+                                {% elif user != current_user %}
+                                <form method="POST" action="{{ url_for('admin.unverify_user', id=user.id) }}" class="inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn-vireo-secondary text-xs py-1 px-2.5 text-amber-500 hover:bg-amber-500/10">
+                                        Unverify
+                                    </button>
+                                </form>
+                                {% endif %}
                                 {% if user != current_user %}
                                 <form method="POST" action="{{ url_for('admin.toggle_admin', id=user.id) }}" class="inline">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -109,10 +118,11 @@
                                         {% if user.is_admin %}Revoke Admin{% else %}Make Admin{% endif %}
                                     </button>
                                 </form>
-                                <form method="POST" action="{{ url_for('admin.remove_user', id=user.id) }}" class="inline" onsubmit="return confirm('Remove user account?');">
+                                <form method="POST" action="{{ url_for('admin.remove_user', id=user.id) }}" class="inline" onsubmit="return confirm('Delete this user account permanently?');">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn-vireo-secondary text-xs py-1 px-2.5 text-rose-500 hover:bg-rose-500/10">
+                                    <button type="submit" class="btn-vireo-secondary text-xs py-1 px-2.5 text-rose-500 hover:bg-rose-500/10 inline-flex items-center gap-1" title="Delete User">
                                         <i class="fas fa-trash-can text-[10px]"></i>
+                                        <span>Delete</span>
                                     </button>
                                 </form>
                                 {% endif %}

@@ -259,7 +259,7 @@ class AuditLog(db.Model):
     entry_hash = db.Column(db.String(64), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.now)
 
-    user = db.relationship('User', backref=db.backref('audit_logs', lazy=True))
+    user = db.relationship('User', backref=db.backref('audit_logs', lazy=True, passive_deletes=True))
 
     def compute_hash(self):
         import hashlib

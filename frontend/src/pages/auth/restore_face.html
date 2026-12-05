@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block flash_messages %}{% endblock %}
+
 {% block content %}
 <div class="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
     <div class="w-full max-w-md space-y-6">
@@ -9,6 +11,23 @@
         </div>
 
         <div class="vireo-card p-6 sm:p-8">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="mb-4 p-3.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 border
+                            {% if category in ['error', 'danger'] %}
+                                bg-rose-500/15 border-rose-500/30 text-rose-500
+                            {% elif category == 'warning' %}
+                                bg-amber-500/15 border-amber-500/30 text-amber-500
+                            {% else %}
+                                bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-500/20
+                            {% endif %}">
+                            <i class="fas {% if category in ['error', 'danger'] %}fa-exclamation-circle{% elif category == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %} text-sm shrink-0"></i>
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
             <form class="space-y-5" method="POST" action="{{ url_for('auth.restore_face') }}" id="restoreFaceForm">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="face_data" id="face_data">
@@ -20,8 +39,15 @@
 
                 <div>
                     <label for="password" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Password</label>
-                    <input id="password" name="password" type="password" required
-                        class="w-full rounded-xl border border-slate-200 dark:border-[#1e283d] bg-white dark:bg-[#192238] px-4 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    <div class="relative">
+                        <input id="password" name="password" type="password" required
+                            class="w-full rounded-xl border border-slate-200 dark:border-[#1e283d] bg-white dark:bg-[#192238] pl-4 pr-10 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                        <button type="button" onclick="togglePasswordVisibility(this)"
+                                class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-emerald-500 transition"
+                                aria-label="Show password" title="Show / Hide Password">
+                            <i class="fas fa-eye text-xs"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="p-4 rounded-2xl bg-slate-50/60 dark:bg-[#192238]/40 border border-slate-100 dark:border-[#1e283d]">
@@ -33,10 +59,10 @@
 
                     <div class="mt-4 text-center">
                         <div class="relative inline-block">
-                            <video id="video" class="mb-3 rounded-xl border border-slate-200 dark:border-[#1e283d] hidden"></video>
+                            <video id="video" class="mb-3 max-w-[320px] w-full rounded-xl border border-slate-200 dark:border-[#1e283d] hidden"></video>
                             <canvas id="canvas" class="hidden"></canvas>
-                            <img id="capturedImage" class="hidden max-w-[320px] mb-3 rounded-xl">
-                            <div id="faceOverlay" class="hidden absolute top-0 left-1/2 transform -translate-x-1/2 border-2 border-emerald-500 rounded-xl"></div>
+                            <img id="capturedImage" alt="Captured face preview" class="hidden max-w-[320px] w-full mb-3 rounded-xl border border-emerald-500/40">
+                            <div id="faceOverlay" class="hidden absolute border-2 border-emerald-500 rounded-xl pointer-events-none"></div>
                         </div>
 
                         <div id="faceDetectionStatus" class="hidden p-2.5 mb-2 text-xs font-mono text-amber-500 bg-amber-500/10 border border-amber-500/20 rounded-xl">
@@ -83,111 +109,18 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface"></script>
+<script src="{{ url_for('frontend_assets.static', filename='js/face_capture.js') }}"></script>
 <script>
-    let video = document.getElementById('video');
-    let captureButton = document.getElementById('capturePhoto');
-    let startButton = document.getElementById('startCamera');
-    let retakeButton = document.getElementById('retakePhoto');
-    let submitBtn = document.getElementById('submitBtn');
-    let capturedImage = document.getElementById('capturedImage');
-    let faceDetectionStatus = document.getElementById('faceDetectionStatus');
-    let faceOverlay = document.getElementById('faceOverlay');
-    let stream = null;
-    let model = null;
-    let detectionInterval = null;
-
-    async function loadFaceDetectionModel() {
-        try {
-            model = await blazeface.load();
-        } catch (err) {
-            console.error('Error loading face detection model:', err);
-            alert('Error loading face detection model. Please refresh the page.');
-        }
-    }
-
-    async function detectFaces() {
-        if (!model || !video.videoWidth) return;
-
-        try {
-            const predictions = await model.estimateFaces(video, false);
-            if (predictions.length > 0) {
-                const face = predictions[0];
-                faceDetectionStatus.className = 'p-2 mb-2 text-sm text-green-700 bg-green-100 rounded-md';
-                faceDetectionStatus.innerHTML = '<i class="fas fa-check-circle mr-2"></i> Face detected! You can capture the photo now.';
-                captureButton.disabled = false;
-
-                const topLeft = face.topLeft;
-                const bottomRight = face.bottomRight;
-                const width = bottomRight[0] - topLeft[0];
-                const height = bottomRight[1] - topLeft[1];
-
-                faceOverlay.classList.remove('hidden');
-                faceOverlay.style.width = width + 'px';
-                faceOverlay.style.height = height + 'px';
-                faceOverlay.style.top = topLeft[1] + 'px';
-                faceOverlay.style.left = (video.offsetLeft + topLeft[0]) + 'px';
-            } else {
-                faceDetectionStatus.className = 'p-2 mb-2 text-sm text-yellow-700 bg-yellow-100 rounded-md';
-                faceDetectionStatus.innerHTML = '<i class="fas fa-exclamation-triangle mr-2"></i> No face detected. Please position your face in the camera.';
-                captureButton.disabled = true;
-                faceOverlay.classList.add('hidden');
-            }
-        } catch (err) {
-            console.error('Error during face detection:', err);
-            faceDetectionStatus.className = 'p-2 mb-2 text-sm text-red-700 bg-red-100 rounded-md';
-            faceDetectionStatus.innerHTML = '<i class="fas fa-exclamation-circle mr-2"></i> Error during face detection. Please try again.';
-        }
-    }
-
-    startButton.addEventListener('click', async () => {
-        try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } });
-            video.srcObject = stream;
-            await video.play();
-            video.classList.remove('hidden');
-            captureButton.classList.remove('hidden');
-            startButton.classList.add('hidden');
-            faceDetectionStatus.classList.remove('hidden');
-            detectionInterval = setInterval(detectFaces, 100);
-        } catch (err) {
-            console.error('Error accessing camera:', err);
-            alert('Error accessing camera. Please make sure you have granted camera permissions.');
+    const submitBtn = document.getElementById('submitBtn');
+    initFaceCapture({
+        checkFaceUrl: {{ url_for('auth.check_face')|tojson }},
+        readyMessage: 'Face captured — ready to restore your biometric profile!',
+        onValidFace: function() {
+            if (submitBtn) submitBtn.disabled = false;
+        },
+        onClearFace: function() {
+            if (submitBtn) submitBtn.disabled = true;
         }
     });
-
-    captureButton.addEventListener('click', () => {
-        const ctx = document.createElement('canvas').getContext('2d');
-        ctx.canvas.width = video.videoWidth || 640;
-        ctx.canvas.height = video.videoHeight || 480;
-        ctx.drawImage(video, 0, 0, ctx.canvas.width, ctx.canvas.height);
-        const imageData = ctx.canvas.toDataURL('image/jpeg');
-        document.getElementById('face_data').value = imageData;
-        capturedImage.src = imageData;
-        capturedImage.classList.remove('hidden');
-        video.classList.add('hidden');
-        captureButton.classList.add('hidden');
-        retakeButton.classList.remove('hidden');
-        submitBtn.disabled = false;
-        clearInterval(detectionInterval);
-    });
-
-    retakeButton.addEventListener('click', () => {
-        capturedImage.classList.add('hidden');
-        retakeButton.classList.add('hidden');
-        startButton.classList.remove('hidden');
-        submitBtn.disabled = true;
-        document.getElementById('face_data').value = '';
-        faceDetectionStatus.classList.add('hidden');
-    });
-
-    document.getElementById('restoreFaceForm').addEventListener('submit', () => {
-        if (stream) {
-            stream.getTracks().forEach(track => track.stop());
-            stream = null;
-        }
-        clearInterval(detectionInterval);
-    });
-
-    loadFaceDetectionModel();
 </script>
 {% endblock %}

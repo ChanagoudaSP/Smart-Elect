@@ -147,46 +147,58 @@ class FaceRecognitionSystem:
             logger.error(f"Error getting face encoding: {str(e)}")
             return None
 
+    def verify_encodings(self, stored_face: np.ndarray, captured_face: np.ndarray) -> Tuple[bool, float, dict]:
+        """Compare two 100x100 face ROIs using multi-crop LBPH and shift-tolerant normalized cross-correlation."""
+        if stored_face is None or captured_face is None:
+            return False, 0.0, {'lbph': 999.0, 'ncc': 0.0}
+
+        ref = cv2.resize(np.asarray(stored_face, dtype=np.uint8), (100, 100))
+        probe = cv2.resize(np.asarray(captured_face, dtype=np.uint8), (100, 100))
+
+        # Train LBPH (5x5 grid) on multi-scale center crops to tolerate Haar crop jitter
+        recognizer = cv2.face.LBPHFaceRecognizer_create(radius=1, neighbors=8, grid_x=5, grid_y=5)
+        ref_samples = [
+            ref,
+            cv2.resize(ref[6:94, 6:94], (100, 100)),
+            cv2.resize(ref[10:90, 10:90], (100, 100)),
+        ]
+        recognizer.train(ref_samples, np.array([1, 1, 1]))
+
+        probe_variants = [
+            probe,
+            cv2.resize(probe[6:94, 6:94], (100, 100)),
+        ]
+        best_lbph = min(float(recognizer.predict(variant)[1]) for variant in probe_variants)
+
+        # Shift- and scale-tolerant normalized cross-correlation on inner facial features
+        padded_ref = cv2.copyMakeBorder(ref, 12, 12, 12, 12, cv2.BORDER_REPLICATE)
+        ncc_candidates = [
+            float(cv2.matchTemplate(padded_ref, probe[12:88, 12:88], cv2.TM_CCOEFF_NORMED).max()),
+            float(cv2.matchTemplate(padded_ref, cv2.resize(probe[6:94, 6:94], (76, 76)), cv2.TM_CCOEFF_NORMED).max()),
+        ]
+        best_ncc = max(ncc_candidates)
+
+        is_match = (best_lbph <= 32.0 and best_ncc >= 0.52)
+        similarity = max(0.0, min(1.0, (best_ncc + max(0.0, 1.0 - best_lbph / 60.0)) / 2.0))
+        return is_match, similarity, {'lbph': round(best_lbph, 2), 'ncc': round(best_ncc, 3)}
+
     def verify_face(self, image1: np.ndarray, image2: np.ndarray) -> Tuple[bool, float]:
         """Compare two faces and return if they match."""
         try:
-            # Get face encodings
             face1 = self.get_face_encoding(image1)
             face2 = self.get_face_encoding(image2)
-            
+
             if face1 is None or face2 is None:
                 logger.warning("Failed to detect face in one or both images")
                 return False, 0.0
-            
-            # Ensure both faces have the same shape
-            if face1.shape != face2.shape:
-                logger.warning(f"Face shape mismatch: {face1.shape} vs {face2.shape}")
-                # Resize to match if needed
-                face2 = cv2.resize(face2, (face1.shape[1], face1.shape[0]))
-            
-            # Create a new recognizer instance for this comparison
-            recognizer = cv2.face.LBPHFaceRecognizer_create()
-            
-            # Train with first face
-            recognizer.train([face1], np.array([1]))
-            
-            # Predict second face
-            label, confidence = recognizer.predict(face2)
-            
-            # Convert confidence to similarity score (0-1)
-            # LBPH confidence score is distance-based, lower is better
-            similarity = max(0, min(100 - confidence, 100)) / 100
-            
-            # Check if faces match using threshold
-            is_match = confidence < self.detection_threshold
-            
+
+            is_match, similarity, metrics = self.verify_encodings(face1, face2)
             if is_match:
-                logger.info(f"Face verification successful with confidence: {confidence:.2f}")
+                logger.info(f"Face verification successful (lbph={metrics['lbph']}, ncc={metrics['ncc']})")
             else:
-                logger.info(f"Face verification failed with confidence: {confidence:.2f}")
-            
+                logger.info(f"Face verification failed (lbph={metrics['lbph']}, ncc={metrics['ncc']})")
             return is_match, similarity
-            
+
         except Exception as e:
             logger.error(f"Error verifying face: {str(e)}")
             return False, 0.0

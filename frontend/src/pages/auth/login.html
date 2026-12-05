@@ -40,8 +40,15 @@
 
                     <div>
                         <label for="password" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Password</label>
-                        <input id="password" name="password" type="password" autocomplete="current-password" required
-                            class="w-full rounded-xl border border-slate-200 dark:border-[#1e283d] bg-white dark:bg-[#192238] px-4 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                        <div class="relative">
+                            <input id="password" name="password" type="password" autocomplete="current-password" required
+                                class="w-full rounded-xl border border-slate-200 dark:border-[#1e283d] bg-white dark:bg-[#192238] pl-4 pr-10 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                            <button type="button" onclick="togglePasswordVisibility(this)"
+                                    class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-emerald-500 transition"
+                                    aria-label="Show password" title="Show / Hide Password">
+                                <i class="fas fa-eye text-xs"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <div class="p-4 rounded-2xl bg-slate-50/60 dark:bg-[#192238]/40 border border-slate-100 dark:border-[#1e283d]">
@@ -49,7 +56,7 @@
                             <i class="fas fa-camera text-emerald-500"></i>
                             <span>Biometric Face Verification</span>
                         </div>
-                        <p class="text-[11px] text-slate-400 mt-1">Accounts with enrolled Face ID must capture or upload a live face snapshot to sign in.</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Accounts with enrolled Face ID must capture a live face snapshot via camera to sign in.</p>
 
                         <div class="mt-4 text-center">
                             <div class="relative inline-block">
@@ -60,23 +67,16 @@
                             </div>
                             
                             <input type="hidden" name="face_data" id="face_data">
-                            <input type="file" id="faceFileInput" accept="image/*" class="hidden">
                             
                             <div id="faceDetectionStatus" class="hidden p-2.5 mb-2 text-xs font-mono text-amber-500 bg-amber-500/10 border border-amber-500/20 rounded-xl">
                                 <i class="fas fa-spinner fa-spin mr-1.5"></i> Waiting for face detection...
                             </div>
                             
                             <div class="space-y-2">
-                                <div class="grid grid-cols-2 gap-2">
-                                    <button type="button" id="startCamera" class="btn-vireo-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5">
-                                        <i class="fas fa-camera"></i>
-                                        <span>Start Camera</span>
-                                    </button>
-                                    <button type="button" id="uploadFaceBtn" class="btn-vireo-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5">
-                                        <i class="fas fa-upload"></i>
-                                        <span>Upload Photo</span>
-                                    </button>
-                                </div>
+                                <button type="button" id="startCamera" class="btn-vireo-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5">
+                                    <i class="fas fa-camera"></i>
+                                    <span>Start Camera</span>
+                                </button>
                                 <button type="button" id="capturePhoto" class="hidden btn-vireo-primary w-full py-2 text-xs flex items-center justify-center gap-1.5">
                                     <i class="fas fa-camera-retro"></i>
                                     <span>Capture Photo</span>

@@ -54,7 +54,7 @@ def check_face():
 
     img = face_recognition_system.decode_base64_image(face_data)
     if img is None:
-        return jsonify({'ok': False, 'message': 'Invalid image format. Please capture or upload a valid photo.'}), 400
+        return jsonify({'ok': False, 'message': 'Invalid image format. Please capture a valid photo.'}), 400
 
     face_encoding = face_recognition_system.get_face_encoding(img)
     if face_encoding is None or getattr(face_encoding, 'shape', None) != (100, 100):
@@ -106,7 +106,7 @@ def register():
         # Decode browser-submitted face capture if provided
         face_encoding = _extract_face_from_form() if face_data else None
         if face_data and (face_encoding is None or getattr(face_encoding, 'shape', None) != (100, 100)):
-            return _rerender_error('No clear single face detected in your captured photo. Please retake or upload a clear front-facing photo.')
+            return _rerender_error('No clear single face detected in your captured photo. Please retake a clear front-facing photo.')
 
         # Create new user
         user = User(
@@ -157,21 +157,23 @@ def login():
         stored_encoding = user.get_face_encoding()
         if stored_encoding is not None:
             if not face_data:
-                flash('Biometric face verification is required for this account. Please capture or upload your face photo before signing in.', 'error')
+                flash('Biometric face verification is required for this account. Please capture your face photo before signing in.', 'error')
                 return render_template('auth/login.html', prefill_email=email)
             captured_img = face_recognition_system.decode_base64_image(face_data)
             captured_face = face_recognition_system.get_face_encoding(captured_img) if captured_img is not None else None
             if captured_face is None:
                 flash('Face verification failed: no clear face detected in captured photo.', 'error')
                 return render_template('auth/login.html', prefill_email=email)
-            recognizer = cv2.face.LBPHFaceRecognizer_create()
-            recognizer.train([stored_encoding.astype(np.uint8)], np.array([1]))
-            _, confidence = recognizer.predict(captured_face.astype(np.uint8))
-            if confidence >= face_recognition_system.detection_threshold:
-                logger.warning(f"Biometric face mismatch for {email} (confidence={confidence:.2f})")
+            is_match, similarity, metrics = face_recognition_system.verify_encodings(stored_encoding, captured_face)
+            if not is_match:
+                logger.warning(
+                    f"Biometric face mismatch for {email} (lbph={metrics['lbph']}, ncc={metrics['ncc']})"
+                )
                 flash('Biometric face verification did not match your enrolled profile.', 'error')
                 return render_template('auth/login.html', prefill_email=email)
-            logger.info(f"Biometric face verification successful for {email} (confidence={confidence:.2f})")
+            logger.info(
+                f"Biometric face verification successful for {email} (lbph={metrics['lbph']}, ncc={metrics['ncc']})"
+            )
 
         logger.info("Password verification successful")
         login_user(user)
@@ -287,6 +289,7 @@ def restore_face():
 
         user.set_face_encoding(face_encoding)
         db.session.commit()
+        face_recognition_system.save_encoding_to_cache(email_clean, face_encoding)
 
         flash('Face encoding restored successfully. Please log in again.', 'success')
         return redirect(url_for('auth.login'))
