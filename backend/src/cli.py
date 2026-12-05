@@ -23,6 +23,7 @@ def create_admin(email, password, first_name, last_name, national_id, image=None
     Example:
         flask create-admin admin@example.com password123 John Doe AB123456 --image /path/to/image.jpg
     """
+    email = email.strip().lower()
     user = User.query.filter_by(email=email).first()
     if user:
         click.echo('Email already registered')
@@ -38,16 +39,13 @@ def create_admin(email, password, first_name, last_name, national_id, image=None
             return
             
         try:
-            # Read and process the image
+            # Read and process the image (BGR expected by FaceRecognitionSystem)
             img = cv2.imread(image)
             if img is None:
                 raise ValueError('Could not read image file')
-                
-            # Convert to RGB (face_recognition uses RGB)
-            rgb_img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-            
+
             # Get face encoding
-            face_roi = face_recognition_system.get_face_encoding(rgb_img)
+            face_roi = face_recognition_system.get_face_encoding(img)
             if face_roi is None:
                 click.echo('Warning: No face detected in the provided image.')
                 if not click.confirm('Continue without face registration?', default=False):
@@ -94,6 +92,7 @@ def update_face_encoding(email, image_path):
     Example:
         flask update-face admin@example.com /path/to/face.jpg
     """
+    email = email.strip().lower()
     try:
         user = User.query.filter_by(email=email).one()
     except NoResultFound:
@@ -108,16 +107,13 @@ def update_face_encoding(email, image_path):
         # Initialize face recognition system
         face_recognition_system = FaceRecognitionSystem()
         
-        # Read and process the image
+        # Read and process the image (BGR expected by FaceRecognitionSystem)
         img = cv2.imread(image_path)
         if img is None:
             raise ValueError('Could not read image file')
-            
-        # Convert to RGB (face_recognition uses RGB)
-        rgb_img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        
+
         # Get face encoding as numpy array (100x100)
-        face_roi = face_recognition_system.get_face_encoding(rgb_img)
+        face_roi = face_recognition_system.get_face_encoding(img)
         if face_roi is None:
             click.echo('Error: No face detected in the provided image')
             return
@@ -165,3 +161,45 @@ def check_face_encodings():
         click.echo(f"Error checking face encodings: {str(e)}")
         db.session.rollback()
         raise
+
+
+@click.command('promote-admin')
+@click.argument('email')
+@click.option('--remove-email', help='Optional existing admin email to remove after promotion')
+@with_appcontext
+def promote_admin(email, remove_email=None):
+    """Promote an existing registered user to verified admin (and optionally remove an old admin)."""
+    email_clean = email.strip().lower()
+    user = User.query.filter_by(email=email_clean).first()
+    if not user:
+        click.echo(f'Error: User {email_clean} not found. Register on /auth/register first.')
+        return
+
+    user.is_admin = True
+    user.is_verified = True
+
+    if remove_email:
+        old_email = remove_email.strip().lower()
+        if old_email != email_clean:
+            old_user = User.query.filter_by(email=old_email).first()
+            if old_user:
+                db.session.delete(old_user)
+                click.echo(f'Removed existing user {old_email}.')
+
+    db.session.commit()
+    click.echo(f'Promoted {email_clean} to verified Admin (face_enrolled={user.get_face_encoding() is not None}).')
+
+
+@click.command('delete-user')
+@click.argument('email')
+@with_appcontext
+def delete_user(email):
+    """Delete a user (including an admin) by email."""
+    email_clean = email.strip().lower()
+    user = User.query.filter_by(email=email_clean).first()
+    if not user:
+        click.echo(f'User {email_clean} not found.')
+        return
+    db.session.delete(user)
+    db.session.commit()
+    click.echo(f'Deleted user {email_clean}.')

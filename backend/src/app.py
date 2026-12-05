@@ -79,10 +79,12 @@ def create_app(config_class=Config):
         app.register_blueprint(ai_agent.bp)
 
         # Register CLI commands
-        from backend.src.cli import check_face_encodings, create_admin, update_face_encoding
+        from backend.src.cli import check_face_encodings, create_admin, delete_user, promote_admin, update_face_encoding
         app.cli.add_command(create_admin)
         app.cli.add_command(update_face_encoding)
         app.cli.add_command(check_face_encodings)
+        app.cli.add_command(promote_admin)
+        app.cli.add_command(delete_user)
 
         # Create database tables
         db.create_all()

@@ -5,12 +5,24 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from datetime import datetime, timedelta
 from backend.src import create_app, db
+from backend.src.config import Config
 from backend.src.models.models import User, Election, Candidate, Vote
 from flask import url_for
 from flask_login import login_user
 
-app = create_app()
+
+class RouteAuditConfig(Config):
+    TESTING = True
+    SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SECRET_KEY = 'route-audit-secret'
+    SESSION_COOKIE_SECURE = False
+    REMEMBER_COOKIE_SECURE = False
+
+
+app = create_app(RouteAuditConfig)
 
 with app.app_context():
     print("=" * 70)
@@ -71,25 +83,36 @@ with app.app_context():
                 except Exception as e:
                     print(f"   ❌ {label:<32} ({endpoint:<26}) -> ERROR: {e}")
 
-    # Ensure sample election exists
-    election = Election.query.first()
-    admin_user = User.query.filter_by(is_admin=True).first()
-    voter_user = User.query.filter_by(email="voter_verified@smart-elect.com").first()
-    if not voter_user:
-        voter_user = User(
-            email="voter_verified@smart-elect.com",
-            first_name="Jane",
-            last_name="Voter",
-            national_id="VOTE77777",
-            is_admin=False,
-            is_verified=True
-        )
-        voter_user.set_password("Voter@12345")
-        db.session.add(voter_user)
-        db.session.commit()
-    else:
-        voter_user.set_password("Voter@12345")
-        db.session.commit()
+    # Seed isolated sample election & admin/voter users in memory
+    db.create_all()
+    now = datetime.now()
+    election = Election(
+        title='Audit Sample Election',
+        description='Route audit sample',
+        start_date=now - timedelta(hours=1),
+        end_date=now + timedelta(hours=4),
+        is_active=True,
+    )
+    admin_user = User(
+        email='route_admin@smart-elect.com',
+        first_name='Route',
+        last_name='Admin',
+        national_id='ADM00001',
+        is_admin=True,
+        is_verified=True,
+    )
+    admin_user.set_password('Admin@12345')
+    voter_user = User(
+        email='voter_verified@smart-elect.com',
+        first_name='Jane',
+        last_name='Voter',
+        national_id='VOTE77777',
+        is_admin=False,
+        is_verified=True,
+    )
+    voter_user.set_password('Voter@12345')
+    db.session.add_all([election, admin_user, voter_user])
+    db.session.commit()
 
     election_id = election.id
     admin_email = admin_user.email
