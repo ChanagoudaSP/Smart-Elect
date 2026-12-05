@@ -258,7 +258,14 @@ def new_election():
 
             # Broadcast announcement email & in-app notifications to all verified voters
             try:
-                notify_new_election(election)
+                notify_result = notify_new_election(election)
+                if notify_result.get('failed'):
+                    flash(
+                        f"Email delivery failed for {notify_result['failed']} recipient(s): {notify_result.get('error') or 'Check mail configuration.'}",
+                        'warning',
+                    )
+                elif notify_result.get('sent'):
+                    flash(f"Announcement email sent to {notify_result['sent']} recipient(s).", 'success')
             except Exception as e:
                 logger.error(f"Error triggering election notifications: {str(e)}")
 

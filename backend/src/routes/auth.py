@@ -212,11 +212,12 @@ def forgot_password():
             from backend.src.services.email_notifications import (
                 has_email_transport_configured,
                 resolve_app_url,
+                resolve_sender,
                 send_email_message,
             )
             reset_url = resolve_app_url(f'/auth/reset-password/{token}')
-            sender = current_app.config.get('MAIL_DEFAULT_SENDER') or current_app.config.get('MAIL_USERNAME')
-            if has_email_transport_configured(current_app):
+            sender = resolve_sender(current_app)
+            if has_email_transport_configured(current_app) and sender:
                 try:
                     msg = Message(
                         'Smart-Elect Password Reset',

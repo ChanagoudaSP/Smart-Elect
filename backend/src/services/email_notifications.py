@@ -1,6 +1,7 @@
+import email.utils
 import json
 import logging
-import threading
+import re
 import urllib.request
 from flask import current_app, has_request_context, render_template, request
 from flask_mail import Message
@@ -25,12 +26,39 @@ def resolve_app_url(path: str) -> str:
     return f"http://127.0.0.1:5000{clean_path}"
 
 
+def _extract_email_address(raw_value) -> str:
+    """Extract a clean email address from a header string, tuple, or malformed sender."""
+    if isinstance(raw_value, (tuple, list)) and len(raw_value) >= 2:
+        raw_value = raw_value[1]
+    text = str(raw_value or '').strip()
+    if not text:
+        return ''
+    _, parsed_addr = email.utils.parseaddr(text)
+    if '@' in parsed_addr and ' ' not in parsed_addr:
+        return parsed_addr
+    match = re.search(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', text)
+    return match.group(0) if match else ''
+
+
+def resolve_sender(app):
+    """Return a valid (display_name, email_address) tuple or None if unconfigured."""
+    cfg = app.config
+    for raw in (cfg.get('MAIL_DEFAULT_SENDER'), cfg.get('MAIL_USERNAME')):
+        addr = _extract_email_address(raw)
+        if addr:
+            name, _ = email.utils.parseaddr(str(raw or ''))
+            return (name or 'Smart-Elect', addr)
+    return None
+
+
 def has_email_transport_configured(app) -> bool:
     """Return True if an HTTPS email API key or SMTP credentials are configured."""
     cfg = app.config
+    if not resolve_sender(app):
+        return False
     if cfg.get('BREVO_API_KEY') or cfg.get('RESEND_API_KEY') or cfg.get('SENDGRID_API_KEY'):
-        return bool(cfg.get('MAIL_DEFAULT_SENDER') or cfg.get('MAIL_USERNAME'))
-    return bool((cfg.get('MAIL_DEFAULT_SENDER') or cfg.get('MAIL_USERNAME')) and cfg.get('MAIL_PASSWORD'))
+        return True
+    return bool(cfg.get('MAIL_USERNAME') and cfg.get('MAIL_PASSWORD'))
 
 
 def _post_json_https(url: str, headers: dict, payload: dict):
@@ -51,7 +79,8 @@ def _post_json_https(url: str, headers: dict, payload: dict):
 def _send_via_https_api(app, msg: Message) -> bool:
     """Dispatch a Flask-Mail Message via Brevo, Resend, or SendGrid HTTPS API if configured."""
     cfg = app.config
-    sender_email = str(msg.sender or cfg.get('MAIL_DEFAULT_SENDER') or cfg.get('MAIL_USERNAME') or '')
+    resolved = resolve_sender(app)
+    sender_email = _extract_email_address(msg.sender) or (resolved[1] if resolved else '')
     recipients = list(msg.recipients or [])
     if not sender_email or not recipients:
         return False
@@ -122,34 +151,34 @@ def send_email_message(app, msg: Message):
     mail.send(msg)
 
 
-def _send_async_email_thread(app, messages):
-    """Worker function executed in background thread to dispatch emails."""
+def _dispatch_messages(app, messages) -> dict:
+    """Dispatch email messages synchronously so uWSGI/PythonAnywhere workers complete delivery."""
+    sent_count = 0
+    error_count = 0
+    last_error = None
     with app.app_context():
-        sent_count = 0
-        error_count = 0
         for msg in messages:
             try:
                 send_email_message(app, msg)
                 sent_count += 1
             except Exception as e:
                 error_count += 1
-                logger.error(f"Failed to send email to {msg.recipients}: {str(e)}")
-        logger.info(f"Email batch completed: {sent_count} sent successfully, {error_count} failed.")
+                last_error = str(e)
+                logger.error(f"Failed to send email to {msg.recipients}: {last_error}")
+    logger.info(f"Email batch completed: {sent_count} sent successfully, {error_count} failed.")
+    return {'sent': sent_count, 'failed': error_count, 'error': last_error}
 
 
-def notify_new_election(election):
+def notify_new_election(election) -> dict:
     """
     Broadcasts announcement notifications for newly created elections:
     1. Creates in-app Notification records for all registered & verified voters.
-    2. Compiles and dispatches personalized HTML notification emails in the background.
+    2. Compiles and dispatches personalized HTML notification emails.
     """
     app = current_app._get_current_object()
 
-    configured_sender = (
-        app.config.get('MAIL_DEFAULT_SENDER')
-        or app.config.get('MAIL_USERNAME')
-    )
-    sender = configured_sender or 'noreply@smart-elect.org'
+    resolved_sender = resolve_sender(app)
+    sender = resolved_sender or ('Smart-Elect', 'noreply@smart-elect.org')
     login_url = resolve_app_url('/auth/login')
     vote_url = resolve_app_url(f'/election/{election.id}')
     admin_url = resolve_app_url('/admin/')
@@ -161,6 +190,7 @@ def notify_new_election(election):
     )
 
     messages = []
+    suppressed = bool(app.config.get('MAIL_SUPPRESS_SEND') or app.config.get('TESTING'))
 
     try:
         verified_voters = User.query.filter_by(is_verified=True).all()
@@ -206,11 +236,11 @@ def notify_new_election(election):
         logger.info(f"Created in-app notifications for {len(verified_voters)} voters.")
 
         # 3. Add admin announcement confirmation email when a real sender address is configured
-        if configured_sender:
+        if resolved_sender:
             try:
                 admin_msg = Message(
                     subject=f"[Admin Copy] Election Created: {election.title}",
-                    recipients=[configured_sender],
+                    recipients=[resolved_sender[1]],
                     sender=sender,
                     body=(
                         f"Admin Broadcast Confirmation for {election.title}\n\n"
@@ -233,16 +263,29 @@ def notify_new_election(election):
             except Exception as admin_render_err:
                 logger.error(f"Error rendering admin email: {str(admin_render_err)}")
 
-        # 4. Dispatch emails in background thread (asynchronous, non-blocking)
-        if messages:
-            thread = threading.Thread(
-                target=_send_async_email_thread,
-                args=(app, messages),
-                daemon=True
-            )
-            thread.start()
-            logger.info(f"Dispatched background thread to email {len(messages)} recipients.")
+        # 4. Dispatch emails synchronously (avoids PythonAnywhere uWSGI thread drops)
+        if not messages:
+            return {'notified_voters': len(verified_voters), 'sent': 0, 'failed': 0, 'suppressed': suppressed, 'error': None}
+        if not suppressed and not has_email_transport_configured(app):
+            logger.warning("Email transport is not configured; skipping SMTP/API dispatch.")
+            return {
+                'notified_voters': len(verified_voters),
+                'sent': 0,
+                'failed': len(messages),
+                'suppressed': False,
+                'error': 'Mail credentials or API key not configured.',
+            }
+
+        result = _dispatch_messages(app, messages)
+        return {
+            'notified_voters': len(verified_voters),
+            'sent': 0 if suppressed else result['sent'],
+            'failed': result['failed'],
+            'suppressed': suppressed,
+            'error': result['error'],
+        }
 
     except Exception as e:
         logger.error(f"Error orchestrating election notification broadcast: {str(e)}")
         db.session.rollback()
+        return {'notified_voters': 0, 'sent': 0, 'failed': 1, 'suppressed': suppressed, 'error': str(e)}

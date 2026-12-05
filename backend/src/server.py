@@ -38,10 +38,13 @@ app = create_app()
 
 if __name__ == '__main__':
     WSGIRequestHandler.protocol_version = 'HTTP/1.1'
+    env_file = os.path.join(PROJECT_ROOT, '.env')
+    extra_files = [env_file] if os.path.exists(env_file) else None
     app.run(
         host='127.0.0.1',
         port=5000,
         debug=True,
         threaded=True,
         processes=1,
+        extra_files=extra_files,
     )

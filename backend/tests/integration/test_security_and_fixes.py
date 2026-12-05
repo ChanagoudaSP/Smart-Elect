@@ -443,7 +443,7 @@ def test_election_notifications_dynamic_url_and_https_email_api(monkeypatch):
     class MailConfig(TestConfig):
         APP_BASE_URL = 'https://chanagoudasp.pythonanywhere.com/'
         BREVO_API_KEY = 'test-brevo-key'
-        MAIL_DEFAULT_SENDER = 'sender@example.com'
+        MAIL_DEFAULT_SENDER = 'sender@example.com "Smart-Elect"'
         MAIL_SUPPRESS_SEND = False
         TESTING = False
 
@@ -494,20 +494,25 @@ def test_election_notifications_dynamic_url_and_https_email_api(monkeypatch):
         assert 'Mail Test Election' in rendered and 'has been scheduled.' in rendered
         assert '127.0.0.1:5000' not in rendered
 
+        assert email_notifications.resolve_sender(app) == ('Smart-Elect', 'sender@example.com')
+
         msg = Message(
             subject='Test',
             recipients=[verified_voter.email],
-            sender='sender@example.com',
+            sender=email_notifications.resolve_sender(app),
             html=rendered,
         )
         email_notifications.send_email_message(app, msg)
         assert len(captured_calls) == 1
         assert captured_calls[0]['url'] == 'https://api.brevo.com/v3/smtp/email'
+        assert captured_calls[0]['body']['sender']['email'] == 'sender@example.com'
         assert captured_calls[0]['body']['to'] == [{'email': 'v1@example.com'}]
 
-        # notify_new_election creates in-app notification for verified voter only
-        monkeypatch.setattr(email_notifications.threading, 'Thread', lambda *a, **kw: type('T', (), {'start': lambda self: None})())
-        email_notifications.notify_new_election(el)
+        # notify_new_election creates in-app notification for verified voter only and dispatches synchronously
+        res = email_notifications.notify_new_election(el)
+        assert res['notified_voters'] == 1
+        assert res['sent'] == 2
+        assert res['failed'] == 0
         notifs = Notification.query.all()
         assert len(notifs) == 1
         assert notifs[0].user_id == verified_voter.id
