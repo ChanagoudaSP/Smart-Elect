@@ -14,7 +14,7 @@ A secure electronic voting system with face recognition authentication built usi
 - Python 3.10+ (tested with Python 3.13 on Windows)
 - MySQL 8
 - A webcam (optional, only for face enrollment)
-- Other dependencies (see requirements.txt)
+- Other dependencies (see `backend/requirements.txt`)
 
 ## Setup Instructions (Windows)
 1. Create and activate a virtual environment:
@@ -25,7 +25,7 @@ python -m venv env
 
 2. Install dependencies:
 ```powershell
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 ```
 
 3. Create the MySQL database (the app creates the tables automatically):
@@ -42,39 +42,49 @@ DB_HOST=127.0.0.1
 DB_USER=root
 DB_PASSWORD=YOUR_PASSWORD
 DB_NAME=evoting_db
-FLASK_APP=run.py
+FLASK_APP=backend/src/server.py
 ```
 
 5. Create an admin account:
 ```powershell
-python -m flask --app run.py create-admin admin@example.com "Admin@12345" Admin User ADMIN001
+python -m flask --app backend/src/server.py create-admin admin@example.com "Admin@12345" Admin User ADMIN001
 ```
 
 6. Run the application from the project root:
 ```powershell
-python run.py
+python backend/src/server.py
 ```
 
 Open http://127.0.0.1:5000.
 
 Notes:
-- `generate_keys.py` can create the `SECRET_KEY` and `ENCRYPTION_KEY` values, but it does not write `SQLALCHEMY_DATABASE_URI`; add that line manually.
+- `infrastructure/scripts/generate_keys.py` can create the `SECRET_KEY` and `ENCRYPTION_KEY` values, but it does not write `SQLALCHEMY_DATABASE_URI`; add that line manually (otherwise SQLite is used at `instance/smart_elect.db`).
 - Announcement emails are suppressed by default on a dev machine (`MAIL_SUPPRESS_SEND`). Configure `MAIL_USERNAME`/`MAIL_PASSWORD` and set `MAIL_SUPPRESS_SEND=false` to send them.
 - Registration tries to capture a face from the machine's webcam; if no camera is available, registration still completes.
-- `setup_database.py` is a legacy script and is not required by the app.
+- `database/seeds/setup_database.py` is a legacy script and is not required by the app.
 
 ## Project Structure
 ```
-smart-elect/
-├── app/
-│   ├── models/
-│   ├── routes/
-│   ├── static/
-│   ├── templates/
-│   └── utils/
-├── requirements.txt
-├── run.py
-└── README.md
+Smart-Elect/
+├── backend/
+│   ├── requirements.txt
+│   ├── src/
+│   │   ├── config/
+│   │   ├── middleware/
+│   │   ├── models/
+│   │   ├── repositories/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   └── utils/
+│   └── tests/
+├── frontend/
+│   ├── public/
+│   └── src/
+├── database/
+│   ├── schemas/
+│   └── seeds/
+├── docs/
+└── infrastructure/
 ```
 
 ## Security Features

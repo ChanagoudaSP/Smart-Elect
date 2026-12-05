@@ -37,7 +37,7 @@ logs/
 
 # Uploads and temporary media
 uploads/
-app/static/uploads/
+frontend/public/uploads/
 media/
 
 # Node artifacts

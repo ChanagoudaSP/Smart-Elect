@@ -1,0 +1,363 @@
+import io
+import os
+from datetime import datetime, timedelta
+
+from backend.src import create_app, db
+from backend.src.models.models import AuditLog, Candidate, Election, User, Vote
+from backend.src.routes.auth import RESET_TOKEN_SALT, _get_reset_serializer
+from backend.src.repositories import db_utils
+from backend.src.utils.audit import record_audit, verify_audit_chain
+from backend.src.utils.encryption import Encryption
+from backend.src.utils.face_recognition import FaceRecognitionSystem
+from backend.src.config import Config
+
+
+class TestConfig(Config):
+    TESTING = True
+    WTF_CSRF_ENABLED = False
+    SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SECRET_KEY = 'test-secret-key'
+    SESSION_COOKIE_SECURE = False
+    REMEMBER_COOKIE_SECURE = False
+
+
+def test_config_defaults_to_sqlite_when_env_missing(monkeypatch):
+    monkeypatch.delenv('SQLALCHEMY_DATABASE_URI', raising=False)
+    import importlib
+    import backend.src.config.database as db_cfg_module
+    import backend.src.config.environment as env_cfg_module
+    import backend.src.config as cfg_module
+
+    importlib.reload(db_cfg_module)
+    importlib.reload(env_cfg_module)
+    importlib.reload(cfg_module)
+    assert cfg_module.Config.SQLALCHEMY_DATABASE_URI.startswith('sqlite:///')
+
+
+def test_encryption_urlsafe_key_and_non_deterministic_ciphertexts():
+    enc = Encryption(key='test-encryption-key-123')
+    c1 = enc.encrypt('42')
+    c2 = enc.encrypt('42')
+    assert c1 != c2
+    assert enc.decrypt(c1) == '42'
+    assert enc.decrypt(c2) == '42'
+
+
+def test_election_formatted_status_and_db_utils_helpers():
+    app = create_app(TestConfig)
+    with app.app_context():
+        now = datetime.now()
+        upcoming = Election(
+            title='Upcoming Poll',
+            description='Starts soon',
+            start_date=now + timedelta(minutes=30),
+            end_date=now + timedelta(hours=3),
+            is_active=True,
+        )
+        ended = Election(
+            title='Ended Poll',
+            description='Closed',
+            start_date=now - timedelta(hours=4),
+            end_date=now - timedelta(hours=1),
+            is_active=True,
+        )
+        inactive = Election(
+            title='Paused Poll',
+            description='Paused',
+            start_date=now - timedelta(hours=1),
+            end_date=now + timedelta(hours=2),
+            is_active=False,
+        )
+        db.session.add_all([upcoming, ended, inactive])
+        db.session.commit()
+
+        assert 'until start' in upcoming.formatted_status
+        assert ended.formatted_status == 'Election has ended'
+        assert inactive.formatted_status == 'Election is inactive'
+        assert len(db_utils.get_upcoming_elections()) == 1
+        assert db_utils.get_election_by_id(upcoming.id) is not None
+
+        cand = db_utils.add_candidate(upcoming.id, 'Sam', 'Civic', bio='Bio', photo=None)
+        assert cand.id is not None
+
+        voter = db_utils.create_user('hist@example.com', 'Pass1234', 'Hist', 'User', 'HIST1234')
+        assert db_utils.verify_user(voter.id) is True
+        ok, _ = db_utils.record_vote(voter.id, upcoming.id, cand.id, 'enc')
+        assert ok is True
+        history = db_utils.get_user_voting_history(voter.id)
+        assert len(history) == 1
+        assert history[0].candidate_name == 'Sam'
+
+
+def test_audit_chain_detects_payload_tampering():
+    app = create_app(TestConfig)
+    with app.app_context():
+        e1 = record_audit(action='TEST_ONE', details='Original details', ip_address='127.0.0.1')
+        e2 = record_audit(action='TEST_TWO', details='Second details', ip_address='127.0.0.1')
+        assert e1 is not None and e2 is not None
+        assert verify_audit_chain()['valid'] is True
+
+        # Tamper with stored payload without altering chain hash pointers
+        e1.details = 'Tampered details'
+        db.session.commit()
+        res = verify_audit_chain()
+        assert res['valid'] is False
+        assert res['broken_id'] == e1.id
+
+
+def test_csrf_open_redirect_and_password_reset_security():
+    class CsrfConfig(TestConfig):
+        WTF_CSRF_ENABLED = True
+
+    app_csrf = create_app(CsrfConfig)
+    with app_csrf.test_client() as client:
+        resp = client.post('/auth/login', data={'email': 'a@b.com', 'password': 'x'})
+        assert resp.status_code == 400
+
+    app = create_app(TestConfig)
+    with app.app_context():
+        user = User(email='sec@example.com', first_name='Sec', last_name='User', national_id='SEC12345', is_verified=True)
+        user.set_password('OldPass123')
+        db.session.add(user)
+        db.session.commit()
+        token = _get_reset_serializer().dumps('sec@example.com', salt=RESET_TOKEN_SALT)
+
+    with app.test_client() as client:
+        # Open redirect blocked
+        login_resp = client.post(
+            '/auth/login?next=https://evil.example/phish',
+            data={'email': 'sec@example.com', 'password': 'OldPass123'},
+            follow_redirects=False,
+        )
+        assert login_resp.status_code == 302
+        assert login_resp.location.endswith('/')
+
+        # Email-only password reset rejected
+        bad_reset = client.post(
+            '/auth/reset-password?email=sec@example.com',
+            data={'password': 'NewPass123', 'confirm_password': 'NewPass123'},
+            follow_redirects=False,
+        )
+        assert bad_reset.status_code == 302
+        assert '/auth/forgot-password' in bad_reset.location
+
+        # Signed token accepted
+        ok_reset = client.post(
+            f'/auth/reset-password/{token}',
+            data={'password': 'NewPass123', 'confirm_password': 'NewPass123'},
+            follow_redirects=False,
+        )
+        assert ok_reset.status_code == 302
+        assert ok_reset.location.endswith('/auth/login')
+
+
+def test_vote_gate_photo_validation_and_templates(monkeypatch):
+    monkeypatch.setenv('ENCRYPTION_KEY', 'test-encryption-key-123')
+    app = create_app(TestConfig)
+    with app.app_context():
+        admin = User(email='adm@example.com', first_name='Adm', last_name='One', national_id='ADM12345', is_admin=True, is_verified=True)
+        admin.set_password('AdminPass123')
+        voter = User(email='vot@example.com', first_name='Vot', last_name='One', national_id='VOT12345', is_verified=True)
+        voter.set_password('VoterPass123')
+        now = datetime.now()
+        election = Election(
+            title='Live Poll',
+            description='Active poll',
+            start_date=now - timedelta(minutes=10),
+            end_date=now + timedelta(minutes=30),
+            is_active=True,
+        )
+        db.session.add_all([admin, voter, election])
+        db.session.commit()
+
+        verified_c = Candidate(name='Verified', party='P1', bio='B', election_id=election.id, verified=True)
+        pending_c = Candidate(name='Pending', party='P2', bio='B', election_id=election.id, verified=False)
+        db.session.add_all([verified_c, pending_c])
+        db.session.commit()
+        eid, vid, pid = election.id, verified_c.id, pending_c.id
+
+    with app.test_client() as client:
+        # Admin upload validation & manage_elections ending_soon badge
+        client.post('/auth/login', data={'email': 'adm@example.com', 'password': 'AdminPass123'})
+        bad_upload = client.post(
+            f'/admin/candidates/new/{eid}',
+            data={'name': 'X', 'party': 'Y', 'bio': 'Z', 'photo': (io.BytesIO(b'bad'), 'shell.exe')},
+            content_type='multipart/form-data',
+            follow_redirects=True,
+        )
+        assert b'Invalid photo format' in bad_upload.data
+        assert b'Active' in client.get('/admin/elections').data
+        assert client.get(f'/election/{eid}/results').status_code == 200
+        client.get('/auth/logout')
+
+        # Voter checks
+        client.post('/auth/login', data={'email': 'vot@example.com', 'password': 'VoterPass123'})
+        dash_resp = client.get('/dashboard')
+        assert dash_resp.status_code == 200
+
+        # Unverified candidate blocked
+        client.post(f'/vote/{eid}/{pid}', follow_redirects=True)
+        assert Vote.query.count() == 0
+
+        # Verified candidate succeeds & records encrypted ballot + audit log
+        client.post(f'/vote/{eid}/{vid}', follow_redirects=True)
+        assert Vote.query.count() == 1
+        assert Vote.query.first().encrypted_vote is not None
+        assert AuditLog.query.filter_by(action='VOTE_CAST').count() == 1
+
+
+def test_face_recognition_capture_without_camera_and_decode(monkeypatch):
+    import cv2
+
+    class DummyCap:
+        def isOpened(self):
+            return False
+        def release(self):
+            pass
+
+    monkeypatch.setattr(cv2, 'VideoCapture', lambda idx: DummyCap())
+    fr = FaceRecognitionSystem()
+    ok, enc, msg = fr.capture_face()
+    assert ok is False and enc is None
+    assert fr.decode_base64_image('invalid-data') is None
+
+
+def test_admin_dashboard_cycle_filter_and_turnout_modes():
+    app = create_app(TestConfig)
+    with app.app_context():
+        admin = User(email='cyc_adm@example.com', first_name='Cyc', last_name='Adm', national_id='CYC12345', is_admin=True, is_verified=True)
+        admin.set_password('AdminPass123')
+        now = datetime.now()
+        active_el = Election(title='Cycle Active Poll', description='A', start_date=now - timedelta(hours=1), end_date=now + timedelta(hours=2), is_active=True)
+        upcoming_el = Election(title='Cycle Upcoming Poll', description='U', start_date=now + timedelta(hours=2), end_date=now + timedelta(hours=5), is_active=True)
+        ended_el = Election(title='Cycle Ended Poll', description='E', start_date=now - timedelta(hours=5), end_date=now - timedelta(hours=2), is_active=True)
+        inactive_el = Election(title='Cycle Inactive Poll', description='I', start_date=now - timedelta(hours=1), end_date=now + timedelta(hours=2), is_active=False)
+        db.session.add_all([admin, active_el, upcoming_el, ended_el, inactive_el])
+        db.session.commit()
+
+    with app.test_client() as client:
+        client.post('/auth/login', data={'email': 'cyc_adm@example.com', 'password': 'AdminPass123'})
+
+        r_active = client.get('/admin/?cycle=active')
+        assert r_active.status_code == 200
+        assert b'Cycle Active Poll' in r_active.data
+        assert b'Cycle Upcoming Poll' not in r_active.data
+        assert b'TURNOUT_MODES' in r_active.data
+
+        r_upcoming = client.get('/admin/?cycle=upcoming')
+        assert b'Cycle Upcoming Poll' in r_upcoming.data
+        assert b'Cycle Active Poll' not in r_upcoming.data
+
+        r_ended = client.get('/admin/?cycle=ended')
+        assert b'Cycle Ended Poll' in r_ended.data
+        assert b'Cycle Active Poll' not in r_ended.data
+
+        r_inactive = client.get('/admin/?cycle=inactive')
+        assert b'Cycle Inactive Poll' in r_inactive.data
+        assert b'Cycle Active Poll' not in r_inactive.data
+
+
+def test_auth_green_flash_and_face_registration_login(monkeypatch):
+    import base64
+    import numpy as np
+    from backend.src.routes import auth as auth_routes
+
+    app = create_app(TestConfig)
+    with app.app_context():
+        db.create_all()
+
+    # Create deterministic 100x100 grayscale gradient patterns for match/mismatch testing
+    ys, xs = np.mgrid[0:100, 0:100]
+    face_a = ((xs * 2 + ys) % 256).astype(np.uint8)
+    face_b = (255 - face_a).astype(np.uint8)
+
+    dummy_png = base64.b64encode(b'\x89PNG\r\n\x1a\n' + b'\x00' * 16).decode('ascii')
+    data_a = f'data:image/jpeg;base64,FACEA_{dummy_png}'
+    data_b = f'data:image/jpeg;base64,FACEB_{dummy_png}'
+
+    def fake_decode(data_url):
+        if data_url.startswith('data:image/jpeg;base64,FACEA_'):
+            return np.full((100, 100, 3), 1, dtype=np.uint8)
+        if data_url.startswith('data:image/jpeg;base64,FACEB_'):
+            return np.full((100, 100, 3), 2, dtype=np.uint8)
+        return None
+
+    def fake_extract(img):
+        if img is None:
+            return None
+        val = int(img[0, 0, 0])
+        if val == 1:
+            return face_a
+        if val == 2:
+            return face_b
+        return None
+
+    monkeypatch.setattr(auth_routes.face_recognition_system, 'decode_base64_image', fake_decode)
+    monkeypatch.setattr(auth_routes.face_recognition_system, 'get_face_encoding', fake_extract)
+
+    with app.test_client() as client:
+        assert client.get('/assets/js/face_capture.js').status_code == 200
+
+        # Check-face preview endpoint rejects bad image and accepts valid face
+        bad_chk = client.post('/auth/check-face', json={'face_data': 'not-an-image'})
+        assert bad_chk.status_code == 400
+        assert bad_chk.get_json()['ok'] is False
+
+        ok_chk = client.post('/auth/check-face', json={'face_data': data_a})
+        assert ok_chk.status_code == 200
+        assert ok_chk.get_json()['ok'] is True
+
+        # Register with invalid face snapshot should fail in-page with error
+        bad_reg = client.post('/auth/register', data={
+            'first_name': 'Jane',
+            'last_name': 'Doe',
+            'email': 'faceuser@example.com',
+            'national_id': 'FACE001',
+            'password': 'Password123',
+            'confirm_password': 'Password123',
+            'face_data': 'invalid-snapshot',
+        })
+        assert bad_reg.status_code == 200
+        assert b'No clear single face detected' in bad_reg.data
+
+        # Register with valid face snapshot succeeds & displays green success banner on login
+        ok_reg = client.post('/auth/register', data={
+            'first_name': 'Jane',
+            'last_name': 'Doe',
+            'email': 'faceuser@example.com',
+            'national_id': 'FACE001',
+            'password': 'Password123',
+            'confirm_password': 'Password123',
+            'face_data': data_a,
+        }, follow_redirects=True)
+        assert ok_reg.status_code == 200
+        assert b'Registration successful with biometric Face ID enrolled' in ok_reg.data
+        assert b'bg-emerald-600' in ok_reg.data
+
+        # Login without face_data must be blocked for face-enrolled accounts
+        no_face_login = client.post('/auth/login', data={
+            'email': 'faceuser@example.com',
+            'password': 'Password123',
+        })
+        assert no_face_login.status_code == 200
+        assert b'Biometric face verification is required' in no_face_login.data
+
+        # Login with mismatched face must be blocked
+        wrong_face_login = client.post('/auth/login', data={
+            'email': 'faceuser@example.com',
+            'password': 'Password123',
+            'face_data': data_b,
+        })
+        assert wrong_face_login.status_code == 200
+        assert b'did not match your enrolled profile' in wrong_face_login.data
+
+        # Login with matching face succeeds and renders green success banner
+        good_login = client.post('/auth/login', data={
+            'email': 'faceuser@example.com',
+            'password': 'Password123',
+            'face_data': data_a,
+        }, follow_redirects=True)
+        assert good_login.status_code == 200
+        assert b'Biometric face verification passed' in good_login.data
+        assert b'bg-emerald-600' in good_login.data

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block flash_messages %}{% endblock %}
+
+{% block content %}
+<div class="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div class="w-full max-w-2xl space-y-6">
+        <div class="text-center">
+            <h2 class="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Create your account</h2>
+            <p class="mt-1 text-xs text-slate-400">Join Smart-Elect verified voter directory today</p>
+        </div>
+
+        <div class="vireo-card p-6 sm:p-8">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="mb-4 p-3.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 border
+                            {% if category in ['error', 'danger'] %}
+                                bg-rose-500/15 border-rose-500/30 text-rose-500
+                            {% elif category == 'warning' %}
+                                bg-amber-500/15 border-amber-500/30 text-amber-500
+                            {% else %}
+                                bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-500/20
+                            {% endif %}">
+                            <i class="fas {% if category in ['error', 'danger'] %}fa-exclamation-circle{% elif category == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %} text-sm shrink-0"></i>
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <form class="space-y-5" method="POST" action="{{ url_for('auth.register') }}" id="registerForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="first_name" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">First Name</label>
+                        <input id="first_name" name="first_name" type="text" autocomplete="given-name" value="{{ form_data.get('first_name', '') if form_data else '' }}" required
+                            class="w-full rounded-xl border border-slate-200 dark:border-[#1e283d] bg-white dark:bg-[#192238] px-4 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    </div>
+
+                    <div>
+                        <label for="last_name" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Last Name</label>
+                        <input id="last_name" name="last_name" type="text" autocomplete="family-name" value="{{ form_data.get('last_name', '') if form_data else '' }}" required
+                            class="w-full rounded-xl border border-slate-200 dark:border-[#1e283d] bg-white dark:bg-[#192238] px-4 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="email" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Email address</label>
+                    <input id="email" name="email" type="email" autocomplete="email" value="{{ form_data.get('email', '') if form_data else '' }}" required
+                        class="w-full rounded-xl border border-slate-200 dark:border-[#1e283d] bg-white dark:bg-[#192238] px-4 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                </div>
+
+                <div>
+                    <label for="national_id" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">National ID <span class="text-slate-400 font-normal lowercase">(optional)</span></label>
+                    <input id="national_id" name="national_id" type="text" value="{{ form_data.get('national_id', '') if form_data else '' }}"
+                        class="w-full rounded-xl border border-slate-200 dark:border-[#1e283d] bg-white dark:bg-[#192238] px-4 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                </div>
+
+                <div class="p-4 rounded-2xl bg-slate-50/60 dark:bg-[#192238]/40 border border-slate-100 dark:border-[#1e283d]">
+                    <div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+                        <i class="fas fa-camera text-emerald-500"></i>
+                        <span>Biometric Face Enrollment</span>
+                    </div>
+                    <ul class="mt-2 text-[11px] text-slate-400 space-y-0.5">
+                        <li>&bull; Position face in a well-lit environment</li>
+                        <li>&bull; Capture via webcam or upload a clear front-facing photo</li>
+                    </ul>
+
+                    <div class="mt-4 text-center">
+                        <div class="relative inline-block">
+                            <video id="video" class="mb-3 max-w-[320px] w-full rounded-xl border border-slate-200 dark:border-[#1e283d] hidden"></video>
+                            <canvas id="canvas" class="hidden"></canvas>
+                            <img id="capturedImage" alt="Captured face preview" class="hidden max-w-[320px] w-full mb-3 rounded-xl border border-emerald-500/40">
+                            <div id="faceOverlay" class="hidden absolute border-2 border-emerald-500 rounded-xl pointer-events-none"></div>
+                        </div>
+                        
+                        <input type="hidden" name="face_data" id="face_data">
+                        <input type="file" id="faceFileInput" accept="image/png,image/jpeg" class="hidden">
+                        
+                        <div id="faceDetectionStatus" class="hidden p-2.5 mb-2 text-xs font-mono text-amber-500 bg-amber-500/10 border border-amber-500/20 rounded-xl">
+                            <i class="fas fa-spinner fa-spin mr-1.5"></i> Waiting for face detection...
+                        </div>
+                        
+                        <div class="space-y-2">
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" id="startCamera" class="btn-vireo-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5">
+                                    <i class="fas fa-camera"></i>
+                                    <span>Start Camera</span>
+                                </button>
+                                <button type="button" id="uploadFaceBtn" class="btn-vireo-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5">
+                                    <i class="fas fa-upload"></i>
+                                    <span>Upload Photo</span>
+                                </button>
+                            </div>
+                            <button type="button" id="capturePhoto" class="hidden btn-vireo-primary w-full py-2 text-xs flex items-center justify-center gap-1.5">
+                                <i class="fas fa-camera-retro"></i>
+                                <span>Capture Photo</span>
+                            </button>
+                            <button type="button" id="retakePhoto" class="hidden btn-vireo-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5 text-amber-500">
+                                <i class="fas fa-redo"></i>
+                                <span>Retake Photo</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="password" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Password</label>
+                        <input id="password" name="password" type="password" required
+                            class="w-full rounded-xl border border-slate-200 dark:border-[#1e283d] bg-white dark:bg-[#192238] px-4 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    </div>
+
+                    <div>
+                        <label for="confirm_password" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Confirm Password</label>
+                        <input id="confirm_password" name="confirm_password" type="password" required
+                            class="w-full rounded-xl border border-slate-200 dark:border-[#1e283d] bg-white dark:bg-[#192238] px-4 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <input id="terms" name="terms" type="checkbox" required
+                        class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-emerald-500 focus:ring-emerald-500">
+                    <label for="terms" class="text-xs text-slate-500 dark:text-slate-400">I agree to the democratic voting terms and privacy guidelines</label>
+                </div>
+
+                <div>
+                    <button type="submit" id="submitBtn"
+                        class="btn-vireo-primary w-full py-2.5 text-xs flex items-center justify-center gap-2">
+                        <i class="fas fa-user-plus"></i>
+                        <span>Complete Registration</span>
+                    </button>
+                </div>
+            </form>
+
+            <div class="mt-6 pt-4 border-t border-slate-100 dark:border-[#1e283d] text-center">
+                <span class="text-xs text-slate-400 block mb-3">Already registered?</span>
+                <a href="{{ url_for('auth.login') }}" class="btn-vireo-secondary w-full py-2 text-xs flex items-center justify-center gap-2">
+                    <i class="fas fa-right-to-bracket text-xs"></i>
+                    <span>Sign In to Existing Account</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface"></script>
+<script src="{{ url_for('frontend_assets.static', filename='js/face_capture.js') }}"></script>
+<script>
+    initFaceCapture({
+        checkFaceUrl: {{ url_for('auth.check_face')|tojson }},
+        readyMessage: 'Face captured — ready for biometric registration!'
+    });
+</script>
+{% endblock %}

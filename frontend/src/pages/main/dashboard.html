@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+
+{% block title %}Voter Dashboard{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-8">
+
+    <!-- Top Breadcrumb & Page Header (Screenshot 2: Analytics / Audience, acquisition & behaviour) -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-xs text-slate-400 font-medium mb-1">
+                <i class="fas fa-house text-[10px]"></i>
+                <span>&gt;</span>
+                <span data-i18n="voter_portal">Voter Portal</span>
+            </div>
+            <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white" data-i18n="voter_welcome" data-i18n-name="{{ current_user.first_name }}">
+                Welcome back, {{ current_user.first_name }}!
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                <span data-i18n="voter_national_id_prefix">National ID:</span>
+                {% if current_user.national_id %}
+                <span class="font-mono font-semibold text-emerald-500">{{ current_user.national_id }}</span>
+                {% else %}
+                <span class="font-mono font-semibold text-emerald-500" data-i18n="not_registered">Not Registered</span>
+                {% endif %}
+                • <span data-i18n="voter_subtitle_desc">Cast encrypted ballots with biometric face liveness authentication.</span>
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3 self-start sm:self-auto">
+            <a href="{{ url_for('main.profile') }}" class="btn-vireo-secondary flex items-center gap-2 text-xs">
+                <i class="fas fa-user-gear text-slate-400"></i>
+                <span data-i18n="voter_biometric_settings">Biometric Settings</span>
+            </a>
+            <a href="{{ url_for('main.elections') }}" class="btn-vireo-primary">
+                <i class="fas fa-check-to-slot text-xs"></i>
+                <span data-i18n="voter_vote_btn">Vote in Elections</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- 2-Column Hero Grid: Voter Status & At a Glance (Screenshot 2 Layout) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Card: Biometric & Eligibility Status (Screenshot 2: Audience Overview) -->
+        <div class="lg:col-span-8 vireo-card p-6 sm:p-7 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 font-mono" data-i18n="voter_auth_status">AUTHENTICATION STATUS</span>
+                    <div class="flex items-center gap-1.5">
+                        {% if current_user.is_verified %}
+                        <span class="badge-vireo-new" data-i18n="voter_eligible_badge">ELIGIBLE TO VOTE</span>
+                        {% else %}
+                        <span class="badge-vireo-hot" data-i18n="voter_pending_badge">PENDING VERIFICATION</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white mb-2" data-i18n="voter_credentials_title">Voter Credentials & Biometrics</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-6" data-i18n="voter_credentials_desc">
+                    Multi-factor security active with Haar cascade eye detection and micro-motion liveness verification.
+                </p>
+
+                <!-- 3 Status Tiles (Screenshot 1 & 2 Card Grid) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 my-2">
+                    <!-- Tile 1: National ID Status -->
+                    <div class="vireo-quick-action p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-xs">
+                                <i class="fas fa-id-card"></i>
+                            </span>
+                            {% if current_user.is_verified and current_user.national_id %}
+                            <span class="text-[10px] font-bold text-emerald-500 font-mono" data-i18n="badge_verified_upper">VERIFIED</span>
+                            {% elif current_user.national_id %}
+                            <span class="text-[10px] font-bold text-amber-500 font-mono" data-i18n="badge_pending_upper">PENDING</span>
+                            {% else %}
+                            <span class="text-[10px] font-bold text-amber-500 font-mono" data-i18n="badge_missing_upper">MISSING</span>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-400 block" data-i18n="voter_national_identity">National Identity</span>
+                            {% if current_user.national_id %}
+                            <span class="text-sm font-bold text-slate-900 dark:text-white font-mono truncate block">{{ current_user.national_id }}</span>
+                            {% else %}
+                            <span class="text-sm font-bold text-slate-900 dark:text-white font-mono truncate block" data-i18n="voter_complete_profile">Complete profile</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Tile 2: Face Recognition -->
+                    <div class="vireo-quick-action p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-500 flex items-center justify-center text-xs">
+                                <i class="fas fa-face-viewfinder"></i>
+                            </span>
+                            {% if current_user.face_encoding %}
+                            <span class="text-[10px] font-bold text-cyan-500 font-mono" data-i18n="badge_active_upper">ACTIVE</span>
+                            {% else %}
+                            <span class="text-[10px] font-bold text-amber-500 font-mono" data-i18n="badge_pending_upper">PENDING</span>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-400 block" data-i18n="voter_facial_biometric">Facial Biometric</span>
+                            <span class="text-sm font-bold text-slate-900 dark:text-white" data-i18n="{% if current_user.face_encoding %}voter_vector_enrolled{% else %}voter_enrollment_pending{% endif %}">
+                                {% if current_user.face_encoding %}128-d Vector Enrolled{% else %}Enrollment Pending{% endif %}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Tile 3: Ballot Confidentiality -->
+                    <div class="vireo-quick-action p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center text-xs">
+                                <i class="fas fa-lock"></i>
+                            </span>
+                            <span class="text-[10px] font-bold text-purple-500 font-mono">AES-256</span>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-400 block" data-i18n="voter_confidentiality">Confidentiality</span>
+                            <span class="text-sm font-bold text-slate-900 dark:text-white" data-i18n="voter_zk_cast">Zero-Knowledge Cast</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Note -->
+            <div class="mt-6 pt-4 border-t border-slate-100 dark:border-[#1e283d] flex items-center justify-between text-xs text-slate-400">
+                <span class="flex items-center gap-1.5">
+                    <i class="fas fa-shield-check text-emerald-500"></i>
+                    <span data-i18n="voter_ledger_protection">SHA-256 Tamper-Evident Ledger Protection</span>
+                </span>
+                <span class="font-mono text-[11px]">NIST AI 100-1</span>
+            </div>
+        </div>
+
+        <!-- Right Card: At a glance (Screenshot 2: Sessions, Unique visitors, Bounce rate, Avg. session) -->
+        <div class="lg:col-span-4 vireo-card p-6 sm:p-7 flex flex-col justify-between">
+            <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 font-mono" data-i18n="voter_summary">SUMMARY</span>
+                <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white mb-6" data-i18n="voter_at_a_glance">At a glance</h2>
+
+                <div class="space-y-4">
+                    <!-- Stat Item 1: Live Elections -->
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50/50 dark:bg-[#192238]/40 border border-slate-100 dark:border-[#1e283d]">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-xs">
+                                <i class="fas fa-bolt"></i>
+                            </div>
+                            <div>
+                                <span class="text-xs text-slate-400 block" data-i18n="voter_active_elections">Active Elections</span>
+                                <span class="text-base font-extrabold text-slate-900 dark:text-white font-mono">{{ active_elections_count or 0 }}</span>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-bold text-emerald-500" data-i18n="voter_live_now">Live Now</span>
+                    </div>
+
+                    <!-- Stat Item 2: Ballots Cast -->
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50/50 dark:bg-[#192238]/40 border border-slate-100 dark:border-[#1e283d]">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-500 flex items-center justify-center text-xs">
+                                <i class="fas fa-check-double"></i>
+                            </div>
+                            <div>
+                                <span class="text-xs text-slate-400 block" data-i18n="voter_ballots_cast_by_you">Ballots Cast by You</span>
+                                <span class="text-base font-extrabold text-slate-900 dark:text-white font-mono">{{ elections_voted or 0 }}</span>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-bold text-cyan-500" data-i18n="voter_recorded">Recorded</span>
+                    </div>
+
+                    <!-- Stat Item 3: Upcoming Polls -->
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50/50 dark:bg-[#192238]/40 border border-slate-100 dark:border-[#1e283d]">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center text-xs">
+                                <i class="far fa-calendar-alt"></i>
+                            </div>
+                            <div>
+                                <span class="text-xs text-slate-400 block" data-i18n="voter_scheduled_polls">Scheduled Polls</span>
+                                <span class="text-base font-extrabold text-slate-900 dark:text-white font-mono">{{ upcoming_elections_count or 0 }}</span>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-bold text-purple-400" data-i18n="cycle_upcoming">Upcoming</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 dark:border-[#1e283d] text-center">
+                <a href="{{ url_for('main.elections') }}" class="text-xs font-bold text-emerald-500 dark:text-emerald-400 hover:underline flex items-center justify-center gap-1">
+                    <span data-i18n="voter_view_all_ballots">View all active election ballots</span>
+                    <i class="fas fa-arrow-right text-[10px]"></i>
+                </a>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Active Elections Available for Voting -->
+    <div class="vireo-card p-6 sm:p-7">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+            <div>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white" data-i18n="voter_active_elections">Active Elections</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="voter_select_election_desc">Select an election to cast your verified ballot</p>
+            </div>
+            <a href="{{ url_for('main.elections') }}" class="btn-vireo-secondary text-xs" data-i18n="voter_explore_dir">
+                Explore Full Directory
+            </a>
+        </div>
+
+        {% if active_elections %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {% for election in active_elections %}
+            <div class="vireo-quick-action p-5 flex flex-col justify-between group">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="badge-vireo-new" data-i18n="badge_active_now">ACTIVE NOW</span>
+                        <span class="text-[11px] text-slate-400 font-mono" data-i18n="voter_candidates_count" data-i18n-count="{{ election.candidates|length }}">{{ election.candidates|length }} Candidates</span>
+                    </div>
+                    <h4 class="text-base font-bold text-slate-900 dark:text-white group-hover:text-emerald-400 transition">{{ election.title }}</h4>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{{ election.description }}</p>
+                </div>
+                <div class="mt-5 pt-3 border-t border-slate-100 dark:border-[#1e283d] flex items-center justify-between">
+                    <span class="text-[11px] text-slate-400 font-mono" data-i18n="voter_closes_date" data-i18n-date="{{ election.end_date.strftime('%b %d') }}">Closes {{ election.end_date.strftime('%b %d') }}</span>
+                    <a href="{{ url_for('main.election_detail', id=election.id) }}" class="btn-vireo-primary text-xs py-1.5 px-3" data-i18n="voter_vote_now">
+                        Vote Now
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-slate-400">
+            <i class="fas fa-check-to-slot text-3xl mb-2 text-slate-300 dark:text-slate-600"></i>
+            <p class="text-sm font-semibold" data-i18n="voter_no_active">No active elections currently running</p>
+            <p class="text-xs text-slate-500 mt-0.5" data-i18n="voter_no_active_desc">Check back soon or review upcoming scheduled elections.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

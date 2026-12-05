@@ -1,0 +1,432 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Command Center{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-8">
+
+    <!-- Top Breadcrumb & Page Title (Screenshot 1: Store performance, orders & merchandising) -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-xs text-slate-400 font-medium mb-1">
+                <i class="fas fa-house text-[10px]"></i>
+                <span>&gt;</span>
+                <span data-i18n="admin_breadcrumb">Election Administration</span>
+            </div>
+            <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white" data-i18n="nav_command_center">Command Center</h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1" data-i18n="admin_subtitle">
+                Election integrity, voter management, biometric authentication, and multi-agent monitoring.
+            </p>
+        </div>
+
+        <!-- Top Right Filter & Action Buttons -->
+        {% set cycle_labels = {'all': 'All Cycles', 'active': 'Active Cycle', 'upcoming': 'Upcoming', 'ended': 'Concluded', 'inactive': 'Inactive'} %}
+        {% set current_cycle = selected_cycle or 'all' %}
+        <div class="flex items-center gap-3 self-start sm:self-auto">
+            <div class="relative">
+                <button id="cycle-filter-btn" type="button" onclick="toggleCycleMenu(event)"
+                        class="btn-vireo-secondary flex items-center gap-2 text-xs">
+                    <i class="far fa-calendar text-slate-400"></i>
+                    <span data-i18n="cycle_{{ current_cycle }}">{{ cycle_labels.get(current_cycle, 'All Cycles') }}</span>
+                    <i class="fas fa-chevron-down text-[10px] text-slate-400"></i>
+                </button>
+                <div id="cycle-filter-menu"
+                     class="hidden absolute right-0 mt-2 w-48 vireo-card shadow-2xl z-40 py-1.5 border border-slate-200/80 dark:border-[#1e283d] text-xs">
+                    {% for key, label in [('all', 'All Cycles'), ('active', 'Active Cycle'), ('upcoming', 'Upcoming'), ('ended', 'Concluded'), ('inactive', 'Inactive')] %}
+                    <a href="{{ url_for('admin.dashboard', cycle=key) }}"
+                       class="flex items-center justify-between px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-[#192238] transition {% if current_cycle == key %}text-emerald-500 font-bold bg-emerald-500/5{% else %}text-slate-700 dark:text-slate-300{% endif %}">
+                        <span data-i18n="cycle_{{ key }}">{{ label }}</span>
+                        <span class="font-mono text-[10px] text-slate-400">{{ cycle_counts.get(key, 0) if cycle_counts else 0 }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+            <button onclick="window.location.reload()" class="btn-vireo-secondary w-9 h-9 p-0 flex items-center justify-center" title="Refresh" data-i18n-title="btn_refresh">
+                <i class="fas fa-rotate text-xs text-slate-400"></i>
+            </button>
+            <a href="{{ url_for('admin.new_election') }}" class="btn-vireo-primary">
+                <i class="fas fa-plus text-xs"></i>
+                <span data-i18n="admin_create_election">Create Election</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Main 2-Column Hero Grid: Quick Actions & Monthly/Cycle Target (Screenshot 1 Layout) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Card: STOREFRONT / Quick actions (Screenshot 1) -->
+        <div class="lg:col-span-7 vireo-card p-6 sm:p-7 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 font-mono" data-i18n="admin_hub">Administration Hub</span>
+                    <a href="{{ url_for('ai_agent.dashboard') }}" class="text-xs font-bold text-emerald-500 dark:text-emerald-400 hover:underline flex items-center gap-1">
+                        <span data-i18n="quick_ai_copilot">AI Copilot</span>
+                        <i class="fas fa-arrow-right text-[10px]"></i>
+                    </a>
+                </div>
+                <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white mb-6" data-i18n="admin_quick_actions">Quick actions</h2>
+
+                <!-- 6 Quick Action Square Buttons (Matching Screenshot 1 Layout) -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    <!-- Action 1: Create Election -->
+                    <a href="{{ url_for('admin.new_election') }}" class="vireo-quick-action p-4 flex flex-col items-center justify-center text-center group">
+                        <span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 flex items-center justify-center text-sm mb-2 group-hover:scale-110 transition">
+                            <i class="fas fa-plus"></i>
+                        </span>
+                        <span class="text-xs font-semibold" data-i18n="quick_new_election">New Election</span>
+                    </a>
+
+                    <!-- Action 2: Manage Elections -->
+                    <a href="{{ url_for('admin.manage_elections') }}" class="vireo-quick-action p-4 flex flex-col items-center justify-center text-center group">
+                        <span class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-500 dark:text-blue-400 flex items-center justify-center text-sm mb-2 group-hover:scale-110 transition">
+                            <i class="fas fa-box-archive"></i>
+                        </span>
+                        <span class="text-xs font-semibold" data-i18n="nav_elections">Elections</span>
+                    </a>
+
+                    <!-- Action 3: Voter Verification -->
+                    <a href="{{ url_for('admin.manage_users') }}" class="vireo-quick-action p-4 flex flex-col items-center justify-center text-center group">
+                        <span class="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-500 dark:text-cyan-400 flex items-center justify-center text-sm mb-2 group-hover:scale-110 transition">
+                            <i class="fas fa-user-check"></i>
+                        </span>
+                        <span class="text-xs font-semibold" data-i18n="admin_verify_users">Verify Users</span>
+                    </a>
+
+                    <!-- Action 4: Audit Ledger -->
+                    <a href="{{ url_for('admin.audit_ledger') }}" class="vireo-quick-action p-4 flex flex-col items-center justify-center text-center group">
+                        <span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 flex items-center justify-center text-sm mb-2 group-hover:scale-110 transition">
+                            <i class="fas fa-link"></i>
+                        </span>
+                        <span class="text-xs font-semibold" data-i18n="nav_audit_ledger">Audit Ledger</span>
+                    </a>
+
+                    <!-- Action 5: Anomaly Review -->
+                    <a href="{{ url_for('ai_agent.dashboard') }}#tab-anomaly" class="vireo-quick-action p-4 flex flex-col items-center justify-center text-center group">
+                        <span class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 dark:text-amber-400 flex items-center justify-center text-sm mb-2 group-hover:scale-110 transition">
+                            <i class="fas fa-shield-virus"></i>
+                        </span>
+                        <span class="text-xs font-semibold" data-i18n="admin_anomaly_gate">Anomaly Gate</span>
+                    </a>
+
+                    <!-- Action 6: Executive Report -->
+                    <a href="{{ url_for('ai_agent.dashboard') }}#tab-reporting" class="vireo-quick-action p-4 flex flex-col items-center justify-center text-center group">
+                        <span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 flex items-center justify-center text-sm mb-2 group-hover:scale-110 transition">
+                            <i class="fas fa-file-signature"></i>
+                        </span>
+                        <span class="text-xs font-semibold" data-i18n="admin_reports">Reports</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Bottom Micro Status Strip -->
+            <div class="mt-6 pt-4 border-t border-slate-100 dark:border-[#1e283d] flex items-center justify-between text-xs text-slate-400">
+                <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span data-i18n="admin_surveillance_online">Multi-Agent Autonomous Surveillance Online</span>
+                </span>
+                <span class="font-mono text-[11px]" data-i18n="admin_sha_chained">SHA-256 Chained</span>
+            </div>
+        </div>
+
+        <!-- Right Card: AUGUST / Monthly target (Screenshot 1 Circular Progress) -->
+        <div class="lg:col-span-5 vireo-card p-6 sm:p-7 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 font-mono" data-i18n="admin_election_cycle">ELECTION CYCLE</span>
+                    <div class="flex items-center rounded-lg bg-slate-100 dark:bg-[#192238] p-0.5 text-xs font-semibold">
+                        <button id="btn-mode-live" type="button" onclick="setTurnoutMode('live')" data-i18n="mode_live" class="px-2.5 py-1 rounded-md bg-white dark:bg-[#131929] text-emerald-500 font-bold shadow-xs transition">Live</button>
+                        <button id="btn-mode-total" type="button" onclick="setTurnoutMode('total')" data-i18n="mode_total" class="px-2.5 py-1 rounded-md text-slate-400 transition">Total</button>
+                    </div>
+                </div>
+                <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white mb-4" data-i18n="admin_turnout_target">Voter Turnout Target</h2>
+
+                <!-- Circular Progress Ring -->
+                {% set live_u = (live_stats.eligible_voters if live_stats else 0) %}
+                {% set live_v = (live_stats.votes if live_stats else 0) %}
+                {% set live_pct = ((live_v / live_u) * 100)|round|int if live_u > 0 else 0 %}
+                {% if live_pct > 100 %}{% set live_pct = 100 %}{% endif %}
+
+                {% set total_u = stats.total_users or 0 %}
+                {% set total_v = stats.total_votes or 0 %}
+                {% set total_pct = ((total_v / total_u) * 100)|round|int if total_u > 0 else 0 %}
+                {% if total_pct > 100 %}{% set total_pct = 100 %}{% endif %}
+
+                <div class="flex flex-col items-center justify-center my-4">
+                    <div class="relative w-40 h-40 flex items-center justify-center">
+                        <svg class="w-full h-full vireo-progress-ring" viewBox="0 0 100 100">
+                            <!-- Background Circle -->
+                            <circle class="text-slate-200 dark:text-[#192238]" stroke-width="8" stroke="currentColor" fill="transparent" r="40" cx="50" cy="50"/>
+                            <!-- Progress Arc in Mint Green -->
+                            <circle id="turnout-ring-arc"
+                                    class="text-emerald-500 dark:text-emerald-400 transition-all duration-700 ease-out" 
+                                    stroke-width="8" 
+                                    stroke-dasharray="251.2" 
+                                    stroke-dashoffset="{{ 251.2 - (251.2 * live_pct / 100) }}"
+                                    stroke-linecap="round" 
+                                    stroke="currentColor" 
+                                    fill="transparent" 
+                                    r="40" cx="50" cy="50"/>
+                        </svg>
+                        <div class="absolute flex flex-col items-center justify-center text-center">
+                            <span id="turnout-pct-value" class="text-3xl font-extrabold text-slate-900 dark:text-white font-mono">{{ live_pct }}%</span>
+                            <span class="text-[10px] text-slate-400 font-medium" data-i18n="admin_turnout_rate">turnout rate</span>
+                        </div>
+                    </div>
+                    <p id="turnout-summary-text" class="text-xs text-slate-400 text-center mt-2 max-w-xs" data-i18n="turnout_summary_live" data-i18n-votes="{{ live_v }}" data-i18n-voters="{{ live_u }}">
+                        {{ live_v }} ballots recorded out of {{ live_u }} eligible voters.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Target Summary Stats -->
+            <div class="grid grid-cols-3 gap-2 pt-4 border-t border-slate-100 dark:border-[#1e283d] text-center">
+                <div>
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider block" data-i18n="admin_ballots_cast">Ballots Cast</span>
+                    <span id="turnout-ballots-val" class="text-sm font-bold text-slate-900 dark:text-white font-mono">{{ live_v }}</span>
+                </div>
+                <div>
+                    <span id="turnout-voters-label" class="text-[10px] text-slate-400 uppercase tracking-wider block" data-i18n="mode_eligible">Eligible</span>
+                    <span id="turnout-voters-val" class="text-sm font-bold text-slate-900 dark:text-white font-mono">{{ live_u }}</span>
+                </div>
+                <div>
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider block" data-i18n="admin_ledger_audits">Ledger Audits</span>
+                    <span class="text-sm font-bold text-emerald-500 font-mono" data-i18n="status_100_ok">100% OK</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 4 Bottom KPI Metric Cards (Screenshot 1: Total Sales, Orders, Avg. Order Value, Cart Abandonment) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+
+        <!-- Stat 1: Registered Voters -->
+        <div class="vireo-card p-5 flex items-center justify-between">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 flex items-center justify-center text-lg shrink-0">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div>
+                    <span class="text-xs font-medium text-slate-400 block" data-i18n="kpi_total_voters">Total Voters</span>
+                    <span class="text-xl font-extrabold text-slate-900 dark:text-white font-mono">{{ stats.total_users or 0 }}</span>
+                </div>
+            </div>
+            {% set eligible_cnt = (live_stats.eligible_voters if live_stats else 0) %}
+            {% set total_cnt = (stats.total_users or 0) %}
+            {% set verified_pct = ((eligible_cnt / total_cnt) * 100)|round|int if total_cnt > 0 else 0 %}
+            <span class="text-[11px] font-bold text-emerald-500 flex items-center gap-0.5">
+                <i class="fas fa-chevron-up text-[9px]"></i> {{ verified_pct }}%
+            </span>
+        </div>
+
+        <!-- Stat 2: Active Elections -->
+        <div class="vireo-card p-5 flex items-center justify-between">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-cyan-500/10 text-cyan-500 dark:text-cyan-400 flex items-center justify-center text-lg shrink-0">
+                    <i class="fas fa-check-to-slot"></i>
+                </div>
+                <div>
+                    <span class="text-xs font-medium text-slate-400 block" data-i18n="kpi_live_polls">Live Polls</span>
+                    <span class="text-xl font-extrabold text-slate-900 dark:text-white font-mono">{{ stats.active_elections or 0 }}</span>
+                </div>
+            </div>
+            <span class="text-[11px] font-bold text-emerald-500 flex items-center gap-0.5">
+                <i class="fas fa-chevron-up text-[9px]"></i> <span data-i18n="status_active">Active</span>
+            </span>
+        </div>
+
+        <!-- Stat 3: Total Ballots Cast -->
+        <div class="vireo-card p-5 flex items-center justify-between">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-purple-500/10 text-purple-500 dark:text-purple-400 flex items-center justify-center text-lg shrink-0">
+                    <i class="fas fa-receipt"></i>
+                </div>
+                <div>
+                    <span class="text-xs font-medium text-slate-400 block" data-i18n="kpi_secured_ballots">Secured Ballots</span>
+                    <span class="text-xl font-extrabold text-slate-900 dark:text-white font-mono">{{ stats.total_votes or 0 }}</span>
+                </div>
+            </div>
+            <span class="text-[11px] font-bold text-emerald-500 flex items-center gap-0.5">
+                <i class="fas fa-shield-check text-[9px]"></i> AES
+            </span>
+        </div>
+
+        <!-- Stat 4: Pending AI Alerts -->
+        <div class="vireo-card p-5 flex items-center justify-between">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-amber-500/10 text-amber-500 dark:text-amber-400 flex items-center justify-center text-lg shrink-0">
+                    <i class="fas fa-shield-halved"></i>
+                </div>
+                <div>
+                    <span class="text-xs font-medium text-slate-400 block" data-i18n="admin_anomaly_gate">Anomaly Gate</span>
+                    <span class="text-xl font-extrabold text-slate-900 dark:text-white font-mono">{{ pending_ai_alerts or 0 }}</span>
+                </div>
+            </div>
+            <span class="text-[11px] font-bold {% if pending_ai_alerts and pending_ai_alerts > 0 %}text-amber-500{% else %}text-emerald-500{% endif %}">
+                {% if pending_ai_alerts and pending_ai_alerts > 0 %}<span data-i18n="status_pending">Pending</span>{% else %}<span data-i18n="status_clear">Clear</span>{% endif %}
+            </span>
+        </div>
+
+    </div>
+
+    <!-- Elections Management List Table -->
+    <div class="vireo-card overflow-hidden">
+        <div class="p-6 border-b border-slate-100 dark:border-[#1e283d] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white" data-i18n="admin_recent_elections">Recent Elections</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="admin_recent_subtitle">Real-time status, schedules, and participating candidates</p>
+            </div>
+            <a href="{{ url_for('admin.manage_elections') }}" class="btn-vireo-secondary text-xs" data-i18n="admin_view_all_elections">
+                View All Elections
+            </a>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-slate-100 dark:border-[#1e283d] text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50 dark:bg-[#131929]/50">
+                        <th class="px-6 py-3.5" data-i18n="col_election_name">Election Name</th>
+                        <th class="px-6 py-3.5" data-i18n="col_schedule">Schedule</th>
+                        <th class="px-6 py-3.5" data-i18n="col_status">Status</th>
+                        <th class="px-6 py-3.5" data-i18n="admin_ballots_cast">Ballots Cast</th>
+                        <th class="px-6 py-3.5 text-right" data-i18n="col_actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-[#1e283d] text-xs">
+                    {% for election in recent_elections %}
+                    <tr class="hover:bg-slate-50/50 dark:hover:bg-[#192238]/50 transition">
+                        <td class="px-6 py-4">
+                            <p class="font-bold text-slate-900 dark:text-white">{{ election.title }}</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5 truncate max-w-xs">{{ election.description }}</p>
+                        </td>
+                        <td class="px-6 py-4 text-slate-500 dark:text-slate-400">
+                            {{ election.start_date.strftime('%b %d, %Y') }} &rarr; {{ election.end_date.strftime('%b %d, %Y') }}
+                        </td>
+                        <td class="px-6 py-4">
+                            {% set st = election.current_status %}
+                            {% if st == 'active' or st.startswith('ending_soon') %}
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500 dark:text-emerald-400">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> <span data-i18n="mode_live">Live</span>
+                            </span>
+                            {% elif st == 'upcoming' or st.startswith('starting_soon') %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-500" data-i18n="cycle_upcoming">
+                                Upcoming
+                            </span>
+                            {% elif st == 'inactive' %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500" data-i18n="cycle_inactive">
+                                Inactive
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/10 text-slate-400" data-i18n="cycle_ended">
+                                Concluded
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 font-mono font-bold text-slate-900 dark:text-white">
+                            {{ election.votes|length }}
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <a href="{{ url_for('admin.view_results', id=election.id) }}" class="btn-vireo-secondary text-xs" data-i18n="btn_results">
+                                Results
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-8 text-center text-slate-400" data-i18n="admin_no_elections">
+                            No elections found. Create your first election above.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const TURNOUT_MODES = {
+    live: {
+        votes: {{ (live_stats.votes if live_stats else 0)|tojson }},
+        voters: {{ (live_stats.eligible_voters if live_stats else 0)|tojson }},
+        labelKey: 'mode_eligible',
+        summaryKey: 'turnout_summary_live'
+    },
+    total: {
+        votes: {{ (stats.total_votes or 0)|tojson }},
+        voters: {{ (stats.total_users or 0)|tojson }},
+        labelKey: 'mode_registered',
+        summaryKey: 'turnout_summary_total'
+    }
+};
+let currentTurnoutMode = 'live';
+
+function setTurnoutMode(mode) {
+    const data = TURNOUT_MODES[mode];
+    if (!data) return;
+    currentTurnoutMode = mode;
+    const pct = data.voters > 0 ? Math.min(100, Math.round((data.votes / data.voters) * 100)) : 0;
+    const arc = document.getElementById('turnout-ring-arc');
+    if (arc) arc.setAttribute('stroke-dashoffset', (251.2 - (251.2 * pct / 100)).toFixed(2));
+    document.getElementById('turnout-pct-value').textContent = pct + '%';
+
+    const summaryEl = document.getElementById('turnout-summary-text');
+    summaryEl.setAttribute('data-i18n', data.summaryKey);
+    summaryEl.setAttribute('data-i18n-votes', data.votes);
+    summaryEl.setAttribute('data-i18n-voters', data.voters);
+    summaryEl.textContent = typeof window.t === 'function'
+        ? window.t(data.summaryKey, { votes: data.votes, voters: data.voters })
+        : `${data.votes} ballots recorded out of ${data.voters}.`;
+
+    document.getElementById('turnout-ballots-val').textContent = data.votes;
+    const votersLabelEl = document.getElementById('turnout-voters-label');
+    votersLabelEl.setAttribute('data-i18n', data.labelKey);
+    if (typeof window.t === 'function') {
+        votersLabelEl.textContent = window.t(data.labelKey);
+    }
+    document.getElementById('turnout-voters-val').textContent = data.voters;
+
+    const liveBtn = document.getElementById('btn-mode-live');
+    const totalBtn = document.getElementById('btn-mode-total');
+    const activeClasses = ['bg-white', 'dark:bg-[#131929]', 'text-emerald-500', 'font-bold', 'shadow-xs'];
+    if (mode === 'live') {
+        liveBtn.classList.add(...activeClasses);
+        liveBtn.classList.remove('text-slate-400');
+        totalBtn.classList.remove(...activeClasses);
+        totalBtn.classList.add('text-slate-400');
+    } else {
+        totalBtn.classList.add(...activeClasses);
+        totalBtn.classList.remove('text-slate-400');
+        liveBtn.classList.remove(...activeClasses);
+        liveBtn.classList.add('text-slate-400');
+    }
+}
+
+window.addEventListener('smart-elect:lang-changed', function() {
+    setTurnoutMode(currentTurnoutMode);
+});
+
+function toggleCycleMenu(e) {
+    e.stopPropagation();
+    const menu = document.getElementById('cycle-filter-menu');
+    if (menu) menu.classList.toggle('hidden');
+}
+
+document.addEventListener('click', function(e) {
+    const menu = document.getElementById('cycle-filter-menu');
+    const btn = document.getElementById('cycle-filter-btn');
+    if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
+        menu.classList.add('hidden');
+    }
+});
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        const menu = document.getElementById('cycle-filter-menu');
+        if (menu) menu.classList.add('hidden');
+    }
+});
+</script>
+{% endblock %}

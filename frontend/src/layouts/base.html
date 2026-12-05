@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}{% endblock %} - Smart-Elect</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <!-- Custom Vireo Design System CSS -->
+    <link rel="stylesheet" href="{{ url_for('frontend_assets.static', filename='styles/style.css') }}">
+
+    <script>
+        // Apply theme immediately before DOM paint to prevent flash
+        (function() {
+            const savedTheme = localStorage.getItem('smart_elect_theme') || 'dark';
+            if (savedTheme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        })();
+
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        vireo: {
+                            mint: '#10b981',
+                            darkmint: '#34d399',
+                            bgdark: '#0b0f19',
+                            sidedark: '#0f1422',
+                            carddark: '#131929',
+                            subdark: '#192238',
+                            borderdark: '#1e283d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+
+<body class="min-h-screen flex flex-row bg-slate-50 dark:bg-[#0b0f19] text-slate-900 dark:text-slate-100 antialiased font-sans transition-colors duration-200">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="mobile-sidebar-backdrop" onclick="closeMobileSidebar()" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-30 md:hidden"></div>
+
+    <!-- Left Vireo Sidebar (Screenshot 1 & 2 exact replicon) -->
+    <aside id="app-sidebar" class="w-64 shrink-0 bg-white dark:bg-[#0f1422] border-r border-slate-200/80 dark:border-[#1e283d] flex-col justify-between hidden md:flex fixed md:sticky inset-y-0 left-0 h-screen z-40 transition-colors">
+        <div class="p-5 flex-1 overflow-y-auto">
+            <!-- Brand Header -->
+            <div class="flex items-center justify-between gap-3 mb-6">
+                <div class="flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 flex items-center justify-center text-sm shadow-xs border border-emerald-500/20">
+                        <i class="fas fa-check-to-slot"></i>
+                    </span>
+                    <span class="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <span>SMART-ELECT</span>
+                    </span>
+                </div>
+                <button id="mobile-menu-close" type="button" onclick="closeMobileSidebar()" class="md:hidden text-slate-400 hover:text-slate-600 dark:hover:text-white p-1.5 rounded-lg">
+                    <i class="fas fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <!-- Search Menu Input -->
+            <div class="relative mb-6">
+                <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
+                <input id="sidebar-menu-filter" type="text" placeholder="Filter menu..." data-i18n-placeholder="filter_menu"
+                       class="w-full pl-9 pr-3 py-2 rounded-xl text-xs bg-slate-100 dark:bg-[#171f33] border border-slate-200 dark:border-[#1e283d] text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+            </div>
+
+            <!-- Menu Navigation -->
+            <div class="space-y-6">
+                <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3" data-i18n="nav_main">Main</span>
+                    <nav id="sidebar-nav" class="mt-2 space-y-1">
+                        {% if current_user.is_authenticated and current_user.is_admin %}
+                            <a href="{{ url_for('admin.dashboard') }}"
+                               class="vireo-nav-item flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">
+                                <span class="flex items-center gap-3">
+                                    <i class="fas fa-table-columns text-sm text-slate-400"></i>
+                                    <span data-i18n="nav_command_center">Command Center</span>
+                                </span>
+                                <span class="text-[10px] px-1.5 py-0.2 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">ADM</span>
+                            </a>
+                            <a href="{{ url_for('ai_agent.dashboard') }}"
+                               class="vireo-nav-item flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint and 'ai_agent' in request.endpoint %}active{% endif %}">
+                                <span class="flex items-center gap-3">
+                                    <i class="fas fa-robot text-sm text-emerald-400"></i>
+                                    <span data-i18n="nav_ai_copilot">AI Election Copilot</span>
+                                </span>
+                                <span class="badge-vireo-new">AI</span>
+                            </a>
+                            <a href="{{ url_for('admin.manage_elections') }}"
+                                class="vireo-nav-item flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint and 'election' in request.endpoint and 'new' not in request.endpoint %}active{% endif %}">
+                                <i class="fas fa-calendar-check text-sm text-slate-400"></i>
+                                <span data-i18n="nav_elections">Elections</span>
+                            </a>
+                            <a href="{{ url_for('admin.manage_users') }}"
+                               class="vireo-nav-item flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint and 'user' in request.endpoint %}active{% endif %}">
+                                <i class="fas fa-id-card-clip text-sm text-slate-400"></i>
+                                <span data-i18n="nav_voter_review">Voter Review</span>
+                            </a>
+                            <a href="{{ url_for('admin.audit_ledger') }}"
+                               class="vireo-nav-item flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint and 'audit' in request.endpoint %}active{% endif %}">
+                                <span class="flex items-center gap-3">
+                                    <i class="fas fa-link text-sm text-emerald-400"></i>
+                                    <span data-i18n="nav_audit_ledger">Audit Ledger</span>
+                                </span>
+                                <span class="badge-vireo-new">LEDGER</span>
+                            </a>
+                            <a href="{{ url_for('admin.view_queries') }}"
+                               class="vireo-nav-item flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint and 'queries' in request.endpoint %}active{% endif %}">
+                                <i class="fas fa-headset text-sm text-slate-400"></i>
+                                <span data-i18n="nav_helpdesk">Helpdesk Queries</span>
+                            </a>
+                        {% else %}
+                            <a href="{{ url_for('main.dashboard') }}"
+                               class="vireo-nav-item flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint == 'main.dashboard' %}active{% endif %}">
+                                <span class="flex items-center gap-3">
+                                    <i class="fas fa-table-columns text-sm text-slate-400"></i>
+                                    <span data-i18n="nav_voter_dashboard">Voter Dashboard</span>
+                                </span>
+                            </a>
+                            <a href="{{ url_for('main.elections') }}"
+                               class="vireo-nav-item flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint == 'main.elections' %}active{% endif %}">
+                                <span class="flex items-center gap-3">
+                                    <i class="fas fa-check-to-slot text-sm text-slate-400"></i>
+                                    <span data-i18n="nav_active_ballots">Active Ballots</span>
+                                </span>
+                                <span class="badge-vireo-hot">LIVE</span>
+                            </a>
+                            <a href="{{ url_for('main.profile') }}"
+                               class="vireo-nav-item flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint == 'main.profile' %}active{% endif %}">
+                                <i class="fas fa-face-viewfinder text-sm text-slate-400"></i>
+                                <span data-i18n="nav_face_profile">Face ID Profile</span>
+                            </a>
+                            <a href="{{ url_for('main.knowledge_base') }}"
+                               class="vireo-nav-item flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint == 'main.knowledge_base' %}active{% endif %}">
+                                <i class="fas fa-circle-question text-sm text-slate-400"></i>
+                                <span data-i18n="nav_voter_guide">Voter Guide</span>
+                            </a>
+                        {% endif %}
+                    </nav>
+                    <p id="sidebar-no-matches" class="hidden px-3 py-2 text-xs text-slate-400" data-i18n="no_menu_matches">No matching menu items</p>
+                </div>
+            </div>
+        </div>
+
+        {% if not current_user.is_authenticated %}
+        <!-- Unauthenticated Auth Actions -->
+        <div class="p-4 border-t border-slate-200/80 dark:border-[#1e283d] bg-slate-50/50 dark:bg-[#131929]/50 flex items-center justify-between">
+            <div class="flex items-center gap-2 w-full">
+                <a href="{{ url_for('auth.login') }}" data-i18n="nav_login" class="flex-1 py-1.5 text-center text-xs font-semibold rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Login</a>
+                <a href="{{ url_for('auth.register') }}" data-i18n="nav_register" class="flex-1 py-1.5 text-center text-xs font-bold rounded-lg bg-emerald-500 text-white">Register</a>
+            </div>
+        </div>
+        {% endif %}
+    </aside>
+
+    <!-- Main Workspace Container -->
+    <div class="flex-1 flex flex-col min-w-0 min-h-screen">
+
+        <!-- Top Header Navigation (Screenshot 1 & 2 top bar) -->
+        <header class="h-16 border-b border-slate-200/80 dark:border-[#1e283d] bg-white dark:bg-[#0f1422] flex items-center justify-between px-4 sm:px-8 sticky top-0 z-30 transition-colors">
+            
+            <!-- Left: Toggle & Global Quick Search -->
+            <div class="flex items-center gap-4 flex-1 max-w-lg">
+                <button id="mobile-menu-btn" type="button" onclick="toggleMobileSidebar()" class="md:hidden text-slate-400 hover:text-slate-600 dark:hover:text-white p-2 rounded-lg">
+                    <i class="fas fa-bars text-sm"></i>
+                </button>
+                <div class="relative hidden sm:block flex-1">
+                    <div class="vireo-search-pill flex items-center gap-2 px-3.5 py-1.5">
+                        <i class="fas fa-search text-xs text-slate-400"></i>
+                        <input id="global-quick-search" type="text" autocomplete="off" placeholder="Search or jump to...  ⌘K" data-i18n-placeholder="quick_search"
+                               class="w-full text-xs bg-transparent border-none text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none">
+                    </div>
+                    <div id="global-search-results"
+                         class="hidden absolute left-0 right-0 mt-2 vireo-card shadow-2xl z-50 overflow-hidden border border-slate-200/80 dark:border-[#1e283d] text-xs">
+                        <div class="px-3.5 py-2 border-b border-slate-100 dark:border-[#1e283d] flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            <span data-i18n="search_jump_header">Quick Jump</span>
+                            <span class="font-mono">Enter ↵</span>
+                        </div>
+                        <div id="global-search-list" class="max-h-64 overflow-y-auto p-1.5 space-y-0.5"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Status, Mode Switcher, Notifications, Actions -->
+            <div class="flex items-center gap-3">
+                <!-- Language Switcher -->
+                <div class="relative hidden sm:block">
+                    <button id="lang-switcher-btn" type="button" onclick="toggleLangDropdown(event)"
+                            class="h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-[11px] font-mono font-bold text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#192238] transition"
+                            title="Select Language" data-i18n-title="title_select_lang">
+                        <span id="lang-current-code">EN</span>
+                        <i class="fas fa-chevron-down text-[9px] opacity-70"></i>
+                    </button>
+                    <div id="lang-switcher-dropdown"
+                         class="hidden absolute right-0 mt-3 w-44 vireo-card shadow-2xl z-50 overflow-hidden border border-slate-200/80 dark:border-[#1e283d] p-1.5 space-y-0.5 text-xs">
+                        <button type="button" onclick="setAppLanguage('en')" data-lang-option="en"
+                                class="w-full px-3 py-2 rounded-lg text-left flex items-center justify-between hover:bg-slate-100 dark:hover:bg-[#192238] text-slate-700 dark:text-slate-200 font-semibold transition">
+                            <span>English</span>
+                            <span class="font-mono text-[10px] text-slate-400">EN</span>
+                        </button>
+                        <button type="button" onclick="setAppLanguage('hi')" data-lang-option="hi"
+                                class="w-full px-3 py-2 rounded-lg text-left flex items-center justify-between hover:bg-slate-100 dark:hover:bg-[#192238] text-slate-700 dark:text-slate-200 font-semibold transition">
+                            <span>हिन्दी</span>
+                            <span class="font-mono text-[10px] text-slate-400">HI</span>
+                        </button>
+                        <button type="button" onclick="setAppLanguage('kn')" data-lang-option="kn"
+                                class="w-full px-3 py-2 rounded-lg text-left flex items-center justify-between hover:bg-slate-100 dark:hover:bg-[#192238] text-slate-700 dark:text-slate-200 font-semibold transition">
+                            <span>ಕನ್ನಡ</span>
+                            <span class="font-mono text-[10px] text-slate-400">KN</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 1-Click Dark/Light Theme Toggle (Vireo Sun/Moon icon in screenshot) -->
+                <button id="theme-toggle-btn" onclick="toggleTheme()" 
+                        class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#192238] transition"
+                        title="Toggle Light / Dark Theme" data-i18n-title="title_toggle_theme">
+                    <span id="theme-icon-sun" class="text-amber-500 text-sm hidden">
+                        <i class="fas fa-sun"></i>
+                    </span>
+                    <span id="theme-icon-moon" class="text-slate-400 dark:text-slate-300 text-sm">
+                        <i class="fas fa-moon"></i>
+                    </span>
+                </button>
+
+                <!-- Notifications with Badge (Screenshot green dot '3') -->
+                {% if current_user.is_authenticated %}
+                <div class="relative">
+                    {% include 'components/notifications.html' %}
+                </div>
+                {% endif %}
+
+                <!-- Avatar Profile Menu with Popover Dropdown -->
+                {% if current_user.is_authenticated %}
+                <div class="relative ml-1">
+                    <button id="top-profile-btn" onclick="toggleProfileDropdown(event)"
+                            class="w-8 h-8 rounded-full overflow-hidden border border-emerald-500/50 hover:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 transition cursor-pointer flex items-center justify-center bg-emerald-500 text-white font-bold text-xs shadow-xs"
+                            title="Profile & Account" data-i18n-title="title_profile">
+                        {{ current_user.first_name[0]|upper }}
+                    </button>
+
+                    <!-- Profile Dropdown Popover Card -->
+                    <div id="top-profile-dropdown"
+                         class="hidden absolute right-0 mt-3 w-80 vireo-card shadow-2xl z-50 overflow-hidden border border-slate-200/80 dark:border-[#1e283d]">
+                        <!-- Top Header Profile Strip -->
+                        <div class="p-5 border-b border-slate-100 dark:border-[#1e283d] bg-gradient-to-b from-emerald-500/10 via-transparent to-transparent">
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 dark:text-emerald-400 flex items-center justify-center font-extrabold text-sm shrink-0">
+                                    {{ current_user.first_name[0]|upper }}{{ current_user.last_name[0]|upper }}
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <h4 class="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                                        {{ current_user.first_name }} {{ current_user.last_name }}
+                                    </h4>
+                                    <p class="text-xs text-slate-400 font-mono truncate">{{ current_user.email }}</p>
+                                </div>
+                            </div>
+
+                            <!-- Badges -->
+                            <div class="mt-3 flex items-center gap-2 flex-wrap">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold {% if current_user.is_admin %}bg-purple-500/15 text-purple-400 border border-purple-500/30{% else %}bg-slate-500/15 text-slate-400 border border-slate-500/20{% endif %}">
+                                    {% if current_user.is_admin %}<i class="fas fa-shield-halved text-[9px]"></i> <span data-i18n="badge_admin">Admin</span>{% else %}<i class="fas fa-user text-[9px]"></i> <span data-i18n="badge_voter">Voter</span>{% endif %}
+                                </span>
+                                {% if current_user.is_verified %}
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 border border-emerald-500/30">
+                                    <i class="fas fa-circle-check text-[9px]"></i> <span data-i18n="badge_verified">Verified</span>
+                                </span>
+                                {% else %}
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                                    <i class="fas fa-clock text-[9px]"></i> <span data-i18n="badge_pending_review">Pending Review</span>
+                                </span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Details Rows -->
+                        <div class="p-4 space-y-2 text-xs">
+                            <div class="p-2.5 rounded-xl bg-slate-50/60 dark:bg-[#192238]/40 border border-slate-100 dark:border-[#1e283d] flex items-center justify-between">
+                                <span class="text-slate-400 text-[11px]" data-i18n="profile_national_id">National ID</span>
+                                {% if current_user.national_id %}
+                                <span class="font-mono font-bold text-slate-900 dark:text-white">{{ current_user.national_id }}</span>
+                                {% else %}
+                                <span class="font-mono font-bold text-slate-900 dark:text-white" data-i18n="not_registered">Not Registered</span>
+                                {% endif %}
+                            </div>
+                            <div class="p-2.5 rounded-xl bg-slate-50/60 dark:bg-[#192238]/40 border border-slate-100 dark:border-[#1e283d] flex items-center justify-between">
+                                <span class="text-slate-400 text-[11px]" data-i18n="profile_biometric_face">Biometric Face ID</span>
+                                <span class="font-bold {% if current_user.face_encoding %}text-emerald-500{% else %}text-amber-500{% endif %} flex items-center gap-1">
+                                    {% if current_user.face_encoding %}
+                                    <i class="fas fa-check text-[10px]"></i> <span data-i18n="status_enrolled">Enrolled</span>
+                                    {% else %}
+                                    <i class="fas fa-camera text-[10px]"></i> <span data-i18n="status_incomplete">Incomplete</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Logout Action Directly Below Profile Details -->
+                        <div class="p-4 border-t border-slate-100 dark:border-[#1e283d]">
+                            <a href="{{ url_for('auth.logout') }}" class="w-full py-2 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/20 text-xs font-bold flex items-center justify-center gap-2 transition">
+                                <i class="fas fa-arrow-right-from-bracket"></i>
+                                <span data-i18n="nav_logout">Logout</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </header>
+
+        <!-- Main Body Content -->
+        <main class="flex-1 p-4 sm:p-8 overflow-y-auto">
+            <!-- Flash Messages -->
+            {% block flash_messages %}
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="max-w-7xl mx-auto mb-6">
+                        {% for category, message in messages %}
+                            <div class="rounded-2xl p-4 mb-3 flex items-center gap-3 border text-xs font-semibold
+                                {% if category in ['error', 'danger'] %}
+                                    bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30
+                                {% elif category == 'warning' %}
+                                    bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30
+                                {% elif category == 'success' %}
+                                    bg-emerald-600 text-white border-emerald-500 shadow-lg shadow-emerald-500/20
+                                {% else %}
+                                    bg-emerald-600 text-white border-emerald-500 shadow-lg shadow-emerald-500/20
+                                {% endif %}">
+                                <i class="fas {% if category in ['error', 'danger'] %}fa-circle-exclamation{% elif category == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %} text-sm shrink-0"></i>
+                                <span>{{ message }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+            {% endblock %}
+
+            {% block content %}{% endblock %}
+        </main>
+
+        <!-- Minimal Vireo Footer -->
+        <footer class="px-8 py-4 border-t border-slate-200/80 dark:border-[#1e283d] text-xs text-slate-400 flex items-center justify-between">
+            <p data-i18n="footer_copyright">&copy; 2026 Smart-Elect • Vireo Design Architecture</p>
+            <p class="font-mono text-[11px]" data-i18n="footer_compliance">NIST-Compliant Biometric & Agentic Core</p>
+        </footer>
+
+    </div>
+
+    <!-- Localization Engine (EN / HI / KN) -->
+    <script src="{{ url_for('frontend_assets.static', filename='js/i18n.js') }}"></script>
+
+    <!-- Theme Switcher & Mobile Menu Scripts -->
+    <script>
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.contains('dark');
+            const targetTheme = isDark ? 'light' : 'dark';
+            setSystemTheme(targetTheme);
+        }
+
+        function setSystemTheme(theme) {
+            localStorage.setItem('smart_elect_theme', theme);
+            if (theme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            updateThemeIcons(theme);
+        }
+
+        function updateThemeIcons(theme) {
+            const sunIcon = document.getElementById('theme-icon-sun');
+            const moonIcon = document.getElementById('theme-icon-moon');
+            if (theme === 'dark') {
+                if (sunIcon) sunIcon.classList.add('hidden');
+                if (moonIcon) moonIcon.classList.remove('hidden');
+            } else {
+                if (sunIcon) sunIcon.classList.remove('hidden');
+                if (moonIcon) moonIcon.classList.add('hidden');
+            }
+        }
+
+        // Initialize on load
+        (function() {
+            const current = localStorage.getItem('smart_elect_theme') || 'dark';
+            updateThemeIcons(current);
+        })();
+
+        const HEADER_DROPDOWN_IDS = [
+            'top-profile-dropdown',
+            'notification-dropdown',
+            'lang-switcher-dropdown',
+            'global-search-results'
+        ];
+
+        function closeHeaderDropdowns(exceptId) {
+            HEADER_DROPDOWN_IDS.forEach(function(id) {
+                if (id !== exceptId) {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.add('hidden');
+                }
+            });
+        }
+
+        // Mobile Sidebar Drawer Toggle
+        function openMobileSidebar() {
+            const sidebar = document.getElementById('app-sidebar');
+            const backdrop = document.getElementById('mobile-sidebar-backdrop');
+            if (sidebar) {
+                sidebar.classList.remove('hidden');
+                sidebar.classList.add('flex');
+            }
+            if (backdrop) backdrop.classList.remove('hidden');
+        }
+
+        function closeMobileSidebar() {
+            const sidebar = document.getElementById('app-sidebar');
+            const backdrop = document.getElementById('mobile-sidebar-backdrop');
+            if (sidebar) {
+                sidebar.classList.add('hidden');
+                sidebar.classList.remove('flex');
+            }
+            if (backdrop) backdrop.classList.add('hidden');
+        }
+
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('app-sidebar');
+            if (!sidebar) return;
+            if (sidebar.classList.contains('hidden')) {
+                openMobileSidebar();
+            } else {
+                closeMobileSidebar();
+            }
+        }
+
+        // Top Profile Dropdown Toggle
+        function toggleProfileDropdown(e) {
+            e.stopPropagation();
+            closeHeaderDropdowns('top-profile-dropdown');
+            const dd = document.getElementById('top-profile-dropdown');
+            if (dd) dd.classList.toggle('hidden');
+        }
+
+        // Language Switcher Toggle
+        function toggleLangDropdown(e) {
+            e.stopPropagation();
+            closeHeaderDropdowns('lang-switcher-dropdown');
+            const dd = document.getElementById('lang-switcher-dropdown');
+            if (dd) dd.classList.toggle('hidden');
+        }
+
+        // Sidebar Menu Filter
+        (function() {
+            const filterInput = document.getElementById('sidebar-menu-filter');
+            const nav = document.getElementById('sidebar-nav');
+            const emptyMsg = document.getElementById('sidebar-no-matches');
+            if (!filterInput || !nav) return;
+            filterInput.addEventListener('input', function() {
+                const q = filterInput.value.trim().toLowerCase();
+                let visibleCount = 0;
+                nav.querySelectorAll('a.vireo-nav-item').forEach(function(link) {
+                    const match = !q || link.textContent.toLowerCase().includes(q);
+                    link.classList.toggle('hidden', !match);
+                    if (match) visibleCount += 1;
+                });
+                if (emptyMsg) emptyMsg.classList.toggle('hidden', visibleCount > 0);
+            });
+            filterInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && filterInput.value) {
+                    filterInput.value = '';
+                    filterInput.dispatchEvent(new Event('input'));
+                }
+            });
+        })();
+
+        // Global Quick Search (Search or jump to... Ctrl+K / Cmd+K)
+        const QUICK_JUMP_ITEMS = [
+            {% if current_user.is_authenticated and current_user.is_admin %}
+            { labelKey: 'nav_command_center', fallback: 'Command Center', url: {{ url_for('admin.dashboard')|tojson }}, icon: 'fa-table-columns' },
+            { labelKey: 'quick_new_election', fallback: 'New Election', url: {{ url_for('admin.new_election')|tojson }}, icon: 'fa-plus-circle' },
+            { labelKey: 'nav_elections', fallback: 'Elections', url: {{ url_for('admin.manage_elections')|tojson }}, icon: 'fa-calendar-check' },
+            { labelKey: 'nav_voter_review', fallback: 'Voter Review', url: {{ url_for('admin.manage_users')|tojson }}, icon: 'fa-id-card-clip' },
+            { labelKey: 'nav_ai_copilot', fallback: 'AI Election Copilot', url: {{ url_for('ai_agent.dashboard')|tojson }}, icon: 'fa-robot' },
+            { labelKey: 'admin_anomaly_gate', fallback: 'Anomaly Gate', url: {{ (url_for('ai_agent.dashboard') ~ '#tab-anomaly')|tojson }}, icon: 'fa-shield-virus' },
+            { labelKey: 'admin_reports', fallback: 'Reports', url: {{ (url_for('ai_agent.dashboard') ~ '#tab-reporting')|tojson }}, icon: 'fa-file-signature' },
+            { labelKey: 'nav_audit_ledger', fallback: 'Audit Ledger', url: {{ url_for('admin.audit_ledger')|tojson }}, icon: 'fa-link' },
+            { labelKey: 'nav_helpdesk', fallback: 'Helpdesk Queries', url: {{ url_for('admin.view_queries')|tojson }}, icon: 'fa-headset' }
+            {% elif current_user.is_authenticated %}
+            { labelKey: 'nav_voter_dashboard', fallback: 'Voter Dashboard', url: {{ url_for('main.dashboard')|tojson }}, icon: 'fa-table-columns' },
+            { labelKey: 'nav_active_ballots', fallback: 'Active Ballots', url: {{ url_for('main.elections')|tojson }}, icon: 'fa-check-to-slot' },
+            { labelKey: 'nav_face_profile', fallback: 'Face ID Profile', url: {{ url_for('main.profile')|tojson }}, icon: 'fa-face-viewfinder' },
+            { labelKey: 'nav_voter_guide', fallback: 'Voter Guide', url: {{ url_for('main.knowledge_base')|tojson }}, icon: 'fa-circle-question' }
+            {% else %}
+            { labelKey: 'nav_login', fallback: 'Login', url: {{ url_for('auth.login')|tojson }}, icon: 'fa-right-to-bracket' },
+            { labelKey: 'nav_register', fallback: 'Register', url: {{ url_for('auth.register')|tojson }}, icon: 'fa-user-plus' },
+            { labelKey: 'nav_voter_guide', fallback: 'Voter Guide', url: {{ url_for('main.knowledge_base')|tojson }}, icon: 'fa-circle-question' }
+            {% endif %}
+        ];
+
+        (function() {
+            const searchInput = document.getElementById('global-quick-search');
+            const resultsBox = document.getElementById('global-search-results');
+            const listEl = document.getElementById('global-search-list');
+            if (!searchInput || !resultsBox || !listEl) return;
+
+            let activeIdx = 0;
+
+            function getLabel(item) {
+                return (typeof window.t === 'function' ? window.t(item.labelKey) : '') || item.fallback;
+            }
+
+            function renderQuickJump() {
+                const q = searchInput.value.trim().toLowerCase();
+                const matches = QUICK_JUMP_ITEMS.filter(function(item) {
+                    const translated = getLabel(item).toLowerCase();
+                    return !q || translated.includes(q) || item.fallback.toLowerCase().includes(q);
+                });
+                if (!matches.length) {
+                    const emptyText = (typeof window.t === 'function' ? window.t('search_no_results') : '') || 'No matching pages found';
+                    listEl.innerHTML = `<div class="px-3 py-3 text-center text-slate-400">${emptyText}</div>`;
+                    activeIdx = -1;
+                    return;
+                }
+                if (activeIdx < 0 || activeIdx >= matches.length) activeIdx = 0;
+                listEl.innerHTML = matches.map(function(item, idx) {
+                    const activeCls = idx === activeIdx ? 'bg-emerald-500/10 text-emerald-500' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#192238]';
+                    return `<a href="${item.url}" data-jump-idx="${idx}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-semibold transition ${activeCls}">` +
+                           `<i class="fas ${item.icon} text-emerald-500 w-4 text-center"></i>` +
+                           `<span>${getLabel(item)}</span></a>`;
+                }).join('');
+            }
+
+            searchInput.addEventListener('focus', function() {
+                closeHeaderDropdowns('global-search-results');
+                activeIdx = 0;
+                renderQuickJump();
+                resultsBox.classList.remove('hidden');
+            });
+
+            searchInput.addEventListener('input', function() {
+                activeIdx = 0;
+                renderQuickJump();
+                resultsBox.classList.remove('hidden');
+            });
+
+            searchInput.addEventListener('keydown', function(e) {
+                const links = listEl.querySelectorAll('a[data-jump-idx]');
+                if (e.key === 'ArrowDown' && links.length) {
+                    e.preventDefault();
+                    activeIdx = (activeIdx + 1) % links.length;
+                    renderQuickJump();
+                } else if (e.key === 'ArrowUp' && links.length) {
+                    e.preventDefault();
+                    activeIdx = (activeIdx - 1 + links.length) % links.length;
+                    renderQuickJump();
+                } else if (e.key === 'Enter' && links.length && activeIdx >= 0 && links[activeIdx]) {
+                    e.preventDefault();
+                    window.location.href = links[activeIdx].getAttribute('href');
+                } else if (e.key === 'Escape') {
+                    resultsBox.classList.add('hidden');
+                    searchInput.blur();
+                }
+            });
+
+            window.addEventListener('smart-elect:lang-changed', function() {
+                if (!resultsBox.classList.contains('hidden')) renderQuickJump();
+            });
+        })();
+
+        (function() {
+            if (typeof setAppLanguage === 'function' && typeof getCurrentLanguage === 'function') {
+                setAppLanguage(getCurrentLanguage());
+            }
+        })();
+
+        // Close dropdowns when clicking outside
+        document.addEventListener('click', function(e) {
+            const pairs = [
+                ['top-profile-dropdown', 'top-profile-btn'],
+                ['lang-switcher-dropdown', 'lang-switcher-btn'],
+                ['global-search-results', 'global-quick-search']
+            ];
+            pairs.forEach(function(pair) {
+                const dd = document.getElementById(pair[0]);
+                const btn = document.getElementById(pair[1]);
+                if (dd && !dd.classList.contains('hidden')) {
+                    if (!dd.contains(e.target) && (!btn || !btn.contains(e.target))) {
+                        dd.classList.add('hidden');
+                    }
+                }
+            });
+        });
+
+        // Keyboard shortcuts (Ctrl+K / Cmd+K for Quick Jump, Escape to close menus)
+        document.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                const searchInput = document.getElementById('global-quick-search');
+                if (searchInput) {
+                    e.preventDefault();
+                    searchInput.focus();
+                    searchInput.select();
+                }
+            } else if (e.key === 'Escape') {
+                closeHeaderDropdowns(null);
+                closeMobileSidebar();
+            }
+        });
+
+        // Automatically attach CSRF token to same-origin mutating fetch() requests
+        (function() {
+            const origFetch = window.fetch;
+            window.fetch = function(input, init) {
+                init = init || {};
+                const method = (init.method || 'GET').toUpperCase();
+                if (method !== 'GET' && method !== 'HEAD') {
+                    const meta = document.querySelector('meta[name="csrf-token"]');
+                    if (meta) {
+                        const headers = new Headers(init.headers || {});
+                        if (!headers.has('X-CSRFToken')) {
+                            headers.set('X-CSRFToken', meta.getAttribute('content'));
+                        }
+                        init.headers = headers;
+                    }
+                }
+                return origFetch.call(this, input, init);
+            };
+        })();
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>
