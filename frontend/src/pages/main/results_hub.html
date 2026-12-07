@@ -39,7 +39,7 @@
             <div class="flex items-center gap-2 flex-wrap">
                 {% for el in viewable_elections %}
                 <a href="{{ url_for('main.results', election_id=el.id) }}"
-                   class="px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2 {% if selected_election and el.id == selected_election.id %}bg-emerald-500 text-white border-emerald-500 shadow-xs{% else %}bg-slate-50/70 dark:bg-[#192238]/60 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-[#1e283d] hover:border-emerald-500/40{% endif %}">
+                   class="px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2 {% if selected_election and el.id == selected_election.id %}bg-emerald-500 text-white border-emerald-500 shadow-sm{% else %}bg-slate-50/70 dark:bg-[#192238]/60 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-[#1e283d] hover:border-emerald-500/40{% endif %}">
                     <i class="fas fa-chart-pie text-[11px]"></i>
                     <span>{{ el.title }}</span>
                     {% if el.is_currently_active %}

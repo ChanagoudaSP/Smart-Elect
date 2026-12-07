@@ -14,7 +14,7 @@
             </div>
             <div class="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-[#192238] border border-slate-200/70 dark:border-[#1e283d] self-start">
                 <button type="button" id="btn-pie-mode" onclick="setResultsPieStyle('pie')"
-                        class="px-3 py-1 rounded-lg text-[11px] font-bold transition bg-emerald-500 text-white shadow-xs">
+                        class="px-3 py-1 rounded-lg text-[11px] font-bold transition bg-emerald-500 text-white shadow-sm">
                     Pie
                 </button>
                 <button type="button" id="btn-doughnut-mode" onclick="setResultsPieStyle('doughnut')"
@@ -24,7 +24,7 @@
             </div>
         </div>
 
-        <div class="relative h-64 w-full flex items-center justify-center">
+        <div class="relative h-64 w-full">
             <canvas id="results-pie-canvas" aria-label="Candidate vote share pie chart"></canvas>
             {% if (total_votes|default(0)) == 0 %}
             <div class="absolute inset-0 flex flex-col items-center justify-center bg-slate-50/75 dark:bg-[#131929]/75 rounded-2xl backdrop-blur-[1px]">
@@ -64,7 +64,7 @@
             </div>
             <div class="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-[#192238] border border-slate-200/70 dark:border-[#1e283d] self-start">
                 <button type="button" id="btn-bar-vertical" onclick="setResultsBarAxis('x')"
-                        class="px-3 py-1 rounded-lg text-[11px] font-bold transition bg-cyan-500 text-white shadow-xs">
+                        class="px-3 py-1 rounded-lg text-[11px] font-bold transition bg-cyan-500 text-white shadow-sm">
                     Vertical
                 </button>
                 <button type="button" id="btn-bar-horizontal" onclick="setResultsBarAxis('y')"
@@ -120,8 +120,8 @@
         const dntBtn = document.getElementById('btn-doughnut-mode');
         const vBtn = document.getElementById('btn-bar-vertical');
         const hBtn = document.getElementById('btn-bar-horizontal');
-        const activePie = ['bg-emerald-500', 'text-white', 'shadow-xs'];
-        const activeBar = ['bg-cyan-500', 'text-white', 'shadow-xs'];
+        const activePie = ['bg-emerald-500', 'text-white', 'shadow-sm'];
+        const activeBar = ['bg-cyan-500', 'text-white', 'shadow-sm'];
         const inactive = ['text-slate-500', 'dark:text-slate-400'];
 
         if (pieBtn && dntBtn) {
