@@ -19,6 +19,7 @@
             nav_helpdesk: 'Helpdesk Queries',
             nav_voter_dashboard: 'Voter Dashboard',
             nav_active_ballots: 'Active Ballots',
+            nav_results: 'Results',
             nav_face_profile: 'Face ID Profile',
             nav_voter_guide: 'Voter Guide',
             nav_login: 'Login',
@@ -143,6 +144,7 @@
             nav_helpdesk: 'हेल्पडेस्क प्रश्न',
             nav_voter_dashboard: 'मतदाता डैशबोर्ड',
             nav_active_ballots: 'सक्रिय मतपत्र',
+            nav_results: 'परिणाम',
             nav_face_profile: 'फेस आईडी प्रोफ़ाइल',
             nav_voter_guide: 'मतदाता मार्गदर्शिका',
             nav_login: 'लॉगिन',
@@ -267,6 +269,7 @@
             nav_helpdesk: 'ಸಹಾಯ ಕೇಂದ್ರದ ಪ್ರಶ್ನೆಗಳು',
             nav_voter_dashboard: 'ಮತದಾರರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
             nav_active_ballots: 'ಸಕ್ರಿಯ ಮತಪತ್ರಗಳು',
+            nav_results: 'ಫಲಿತಾಂಶಗಳು',
             nav_face_profile: 'ಫೇಸ್ ಐಡಿ ಪ್ರೊಫೈಲ್',
             nav_voter_guide: 'ಮತದಾರರ ಮಾರ್ಗದರ್ಶಿ',
             nav_login: 'ಲಾಗಿನ್',
@@ -531,6 +534,26 @@
         'No Results Yet': { hi: 'अभी तक कोई परिणाम नहीं', kn: 'ಇನ್ನೂ ಯಾವುದೇ ಫಲಿತಾಂಶಗಳಿಲ್ಲ' },
         'Results will appear here once voting is underway.': { hi: 'मतदान शुरू होने के बाद परिणाम यहां दिखाई देंगे।', kn: 'ಮತದಾನ ಪ್ರಾರಂಭವಾದ ನಂತರ ಫಲಿತಾಂಶಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.' },
         'Certified by Smart-Elect Result & Reporting Autonomous Agent. Ballots verified against unique relational constraints and zero-tampering audit chains.': { hi: 'Smart-Elect परिणाम एवं रिपोर्टिंग एजेंट द्वारा प्रमाणित। अद्वितीय डेटाबेस बाधाओं और छेड़छाड़-रोधी ऑडिट चेन द्वारा सत्यापित।', kn: 'Smart-Elect ಫಲಿತಾಂಶ ಮತ್ತು ವರದಿ ಏಜೆಂಟ್‌ನಿಂದ ಪ್ರಮಾಣೀಕೃತವಾಗಿದೆ. ಅನನ್ಯ ನಿರ್ಬಂಧಗಳು ಮತ್ತು ತಿದ್ದುಪಡಿ-ನಿರೋಧಕ ಆಡಿಟ್ ಸರಣಿಯಿಂದ ಪರಿಶೀಲಿಸಲಾಗಿದೆ.' },
+        'Results': { hi: 'परिणाम', kn: 'ಫಲಿತಾಂಶಗಳು' },
+        'Election Results & Analytics': { hi: 'चुनाव परिणाम और विश्लेषण', kn: 'ಚುನಾವಣಾ ಫಲಿತಾಂಶಗಳು ಮತ್ತು ವಿಶ್ಲೇಷಣೆ' },
+        'Explore interactive vote share pie charts, candidate bar graphs, and certified tallies.': { hi: 'इंटरैक्टिव मत हिस्सेदारी पाई चार्ट, उम्मीदवार बार ग्राफ और प्रमाणित मतगणना देखें।', kn: 'ಸಂವಾದಾತ್ಮಕ ಮತ ಹಂಚಿಕೆ ಪೈ ಚಾರ್ಟ್‌ಗಳು, ಅಭ್ಯರ್ಥಿ ಬಾರ್ ಗ್ರಾಫ್‌ಗಳು ಮತ್ತು ಪ್ರಮಾಣೀಕೃತ ಎಣಿಕೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ.' },
+        'Select Concluded Election': { hi: 'संपन्न चुनाव चुनें', kn: 'ಮುಕ್ತಾಯಗೊಂಡ ಚುನಾವಣೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ' },
+        'Winning Margin': { hi: 'जीत का अंतर', kn: 'ಗೆಲುವಿನ ಅಂತರ' },
+        'Vote lead over next candidate': { hi: 'अगले उम्मीदवार से मतों की बढ़त', kn: 'ಮುಂದಿನ ಅಭ್ಯರ್ಥಿಗಿಂತ ಮತಗಳ ಮುನ್ನಡೆ' },
+        'No Votes Yet': { hi: 'अभी कोई मत नहीं', kn: 'ಇನ್ನೂ ಮತಗಳಿಲ್ಲ' },
+        'Awaiting ballots': { hi: 'मतपत्रों की प्रतीक्षा', kn: 'ಮತಪತ್ರಗಳ ನಿರೀಕ್ಷೆಯಲ್ಲಿದೆ' },
+        'Vote Share Distribution': { hi: 'मत हिस्सेदारी वितरण', kn: 'ಮತ ಹಂಚಿಕೆ ವಿತರಣೆ' },
+        'Candidate vote percentage share': { hi: 'उम्मीदवार के मत प्रतिशत की हिस्सेदारी', kn: 'ಅಭ್ಯರ್ಥಿಗಳ ಮತ ಶೇಕಡಾವಾರು ಹಂಚಿಕೆ' },
+        'Pie': { hi: 'पाई', kn: 'ಪೈ' },
+        'Doughnut': { hi: 'डोनट', kn: 'ಡೋನಟ್' },
+        'Candidate Vote Comparison': { hi: 'उम्मीदवार मत तुलना', kn: 'ಅಭ್ಯರ್ಥಿ ಮತಗಳ ಹೋಲಿಕೆ' },
+        'Vote count breakdown across candidates': { hi: 'उम्मीदवारों के बीच मत संख्या का विवरण', kn: 'ಅಭ್ಯರ್ಥಿಗಳ ನಡುವೆ ಮತಗಳ ಎಣಿಕೆ ವಿವರ' },
+        'Vertical': { hi: 'ऊर्ध्वाधर', kn: 'ಲಂಬ' },
+        'Horizontal': { hi: 'क्षैतिज', kn: 'ಅಡ್ಡ' },
+        'No candidates registered for this election.': { hi: 'इस चुनाव के लिए कोई उम्मीदवार पंजीकृत नहीं है।', kn: 'ಈ ಚುನಾವಣೆಗೆ ಯಾವುದೇ ಅಭ್ಯರ್ಥಿಗಳು ನೋಂದಾಯಿಸಲ್ಪಟ್ಟಿಲ್ಲ.' },
+        'No Concluded Elections Yet': { hi: 'अभी तक कोई संपन्न चुनाव नहीं है', kn: 'ಇನ್ನೂ ಯಾವುದೇ ಮುಕ್ತಾಯಗೊಂಡ ಚುನಾವಣೆಗಳಿಲ್ಲ' },
+        'To protect ballot integrity, interactive pie charts, bar graphs, and certified vote tallies are published automatically once an election concludes.': { hi: 'मतपत्र की निष्पक्षता बनाए रखने के लिए, चुनाव समाप्त होते ही इंटरैक्टिव पाई चार्ट, बार ग्राफ और प्रमाणित मतगणना स्वतः प्रकाशित हो जाती है।', kn: 'ಮತಪತ್ರದ ಸಮಗ್ರತೆಯನ್ನು ಕಾಪಾಡಲು, ಚುನಾವಣೆ ಮುಕ್ತಾಯವಾದ ತಕ್ಷಣ ಸಂವಾದಾತ್ಮಕ ಪೈ ಚಾರ್ಟ್‌ಗಳು, ಬಾರ್ ಗ್ರಾಫ್‌ಗಳು ಮತ್ತು ಪ್ರಮಾಣೀಕೃತ ಎಣಿಕೆಗಳು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಪ್ರಕಟವಾಗುತ್ತವೆ.' },
+        'UPCOMING': { hi: 'आगामी', kn: 'ಮುಂಬರುವ' },
 
         // AI Center
         '5 NODES ONLINE': { hi: '5 नोड्स ऑनलाइन', kn: '5 ನೋಡ್‌ಗಳು ಆನ್‌ಲೈನ್' },
@@ -947,6 +970,16 @@
             re: /^User\s+(.+)\s+has been deleted\.$/,
             hi: (m) => `उपयोगकर्ता ${m[1]} को हटा दिया गया है।`,
             kn: (m) => `ಬಳಕೆದಾರ ${m[1]} ಅವರನ್ನು ಅಳಿಸಲಾಗಿದೆ.`
+        },
+        {
+            re: /^Total Ballots:\s*(\d+)$/,
+            hi: (m) => `कुल मतपत्र: ${m[1]}`,
+            kn: (m) => `ಒಟ್ಟು ಮತಪತ್ರಗಳು: ${m[1]}`
+        },
+        {
+            re: /^Results unlock\s+(.+)\s+at\s+(.+)$/,
+            hi: (m) => `परिणाम ${m[1]} को ${m[2]} बजे उपलब्ध होंगे`,
+            kn: (m) => `ಫಲಿತಾಂಶಗಳು ${m[1]} ರಂದು ${m[2]} ಕ್ಕೆ ಲಭ್ಯವಾಗುತ್ತವೆ`
         }
     ];
 

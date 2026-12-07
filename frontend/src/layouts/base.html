@@ -145,6 +145,13 @@
                                 </span>
                                 <span class="badge-vireo-hot">LIVE</span>
                             </a>
+                            <a href="{{ url_for('main.results') }}"
+                               class="vireo-nav-item flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint in ['main.results', 'main.view_results', 'main.election_results'] %}active{% endif %}">
+                                <span class="flex items-center gap-3">
+                                    <i class="fas fa-chart-pie text-sm text-slate-400"></i>
+                                    <span data-i18n="nav_results">Results</span>
+                                </span>
+                            </a>
                             <a href="{{ url_for('main.knowledge_base') }}"
                                class="vireo-nav-item flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint == 'main.knowledge_base' %}active{% endif %}">
                                 <i class="fas fa-circle-question text-sm text-slate-400"></i>
@@ -523,6 +530,7 @@
             {% elif current_user.is_authenticated %}
             { labelKey: 'nav_voter_dashboard', fallback: 'Voter Dashboard', url: {{ url_for('main.dashboard')|tojson }}, icon: 'fa-table-columns' },
             { labelKey: 'nav_active_ballots', fallback: 'Active Ballots', url: {{ url_for('main.elections')|tojson }}, icon: 'fa-check-to-slot' },
+            { labelKey: 'nav_results', fallback: 'Results', url: {{ url_for('main.results')|tojson }}, icon: 'fa-chart-pie' },
             { labelKey: 'nav_face_profile', fallback: 'Face ID Profile', url: {{ url_for('main.profile')|tojson }}, icon: 'fa-face-viewfinder' },
             { labelKey: 'nav_voter_guide', fallback: 'Voter Guide', url: {{ url_for('main.knowledge_base')|tojson }}, icon: 'fa-circle-question' }
             {% else %}

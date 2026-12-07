@@ -131,6 +131,7 @@ protected_urls = [
     ('/admin/ai/', 'AI Agent Center'),
     ('/admin/audit', 'Audit Ledger Portal'),
     ('/dashboard', 'User Dashboard'),
+    ('/results', 'Voter Results Hub'),
     ('/profile', 'User Profile'),
 ]
 for url, name in protected_urls:
@@ -183,6 +184,7 @@ voter_routes_to_test = [
     ('/', 'Home Landing'),
     ('/dashboard', 'User Dashboard'),
     ('/elections', 'Elections Directory'),
+    ('/results', 'Voter Results Analytics'),
     (f'/election/{election_id}', 'Election Detail & Vote'),
     ('/help', 'Help Center / Knowledge Base'),
     ('/profile', 'Voter Profile'),

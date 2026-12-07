@@ -35,6 +35,16 @@ def _build_election_results(election_id):
     return results, total_votes
 
 
+def _build_chart_series(results):
+    """Build JSON-safe series arrays for pie/doughnut and bar result charts."""
+    return {
+        'labels': [r['candidate'].name for r in results],
+        'parties': [r['candidate'].party or 'Independent' for r in results],
+        'votes': [int(r['votes']) for r in results],
+        'percentages': [float(r['percentage']) for r in results],
+    }
+
+
 def _safe_filename_part(value):
     return re.sub(r'[^A-Za-z0-9_-]+', '_', value).strip('_') or 'election'
 
@@ -216,6 +226,73 @@ def election_detail(id):
             flash("The requested election was not found.", "error")
         return redirect(url_for('main.elections'))
 
+@bp.route('/results')
+@login_required
+def results():
+    """Voter results hub with interactive charts and candidate breakdowns."""
+    try:
+        now = datetime.now()
+        all_elections = Election.query.order_by(Election.end_date.desc()).all()
+        if current_user.is_admin:
+            viewable_elections = all_elections
+        else:
+            viewable_elections = [e for e in all_elections if e.end_date <= now]
+
+        ongoing_elections = [
+            e for e in all_elections
+            if e.is_active and e.start_date <= now < e.end_date
+        ]
+        upcoming_elections = [
+            e for e in all_elections
+            if e.is_active and now < e.start_date
+        ]
+
+        requested_id = request.args.get('election_id', type=int)
+        selected_election = None
+        if requested_id is not None:
+            selected_election = next((e for e in viewable_elections if e.id == requested_id), None)
+            if selected_election is None:
+                target = db.session.get(Election, requested_id)
+                if target and target.end_date > now and not current_user.is_admin:
+                    flash('Results will be available after the election ends.', 'warning')
+                else:
+                    flash('Selected election results were not found.', 'warning')
+
+        if selected_election is None and viewable_elections:
+            selected_election = viewable_elections[0]
+
+        results_data = []
+        total_votes = 0
+        chart_series = {'labels': [], 'parties': [], 'votes': [], 'percentages': []}
+        winner = None
+        margin = 0
+        if selected_election is not None:
+            results_data, total_votes = _build_election_results(selected_election.id)
+            chart_series = _build_chart_series(results_data)
+            if results_data and results_data[0]['votes'] > 0:
+                winner = results_data[0]
+                runner_up_votes = results_data[1]['votes'] if len(results_data) > 1 else 0
+                margin = winner['votes'] - runner_up_votes
+
+        return render_template(
+            'main/results_hub.html',
+            viewable_elections=viewable_elections,
+            ongoing_elections=ongoing_elections,
+            upcoming_elections=upcoming_elections,
+            selected_election=selected_election,
+            results=results_data,
+            total_votes=total_votes,
+            chart_series=chart_series,
+            winner=winner,
+            margin=margin,
+            now=now,
+        )
+    except Exception as e:
+        logger.error(f"Error in results hub route: {str(e)}")
+        flash("An error occurred while loading election results. Please try again.", "error")
+        return redirect(url_for('main.dashboard'))
+
+
 @bp.route('/election/<int:id>/results')
 @login_required
 def view_results(id):
@@ -230,11 +307,14 @@ def view_results(id):
             return redirect(url_for('main.election_detail', id=id))
         
         results, total_votes = _build_election_results(id)
+        chart_series = _build_chart_series(results)
         
         return render_template('main/view_results.html',
                              election=election,
                              results=results,
-                             total_votes=total_votes)
+                             total_votes=total_votes,
+                             chart_series=chart_series,
+                             now=now)
                              
     except Exception as e:
         logger.error(f"Error in view_results route: {str(e)}")
@@ -347,10 +427,12 @@ def election_results(election_id):
             flash('Results will be available after the election ends', 'warning')
             return redirect(url_for('main.election_detail', id=election_id))
         results, total_votes = _build_election_results(election_id)
+        chart_series = _build_chart_series(results)
         return render_template('main/results.html',
                              election=election,
                              results=results,
                              total_votes=total_votes,
+                             chart_series=chart_series,
                              now=now)
     except Exception as e:
         logger.error(f"Error loading results for election {election_id}: {str(e)}")

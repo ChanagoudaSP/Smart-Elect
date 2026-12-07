@@ -1,0 +1,381 @@
+{% set _chart_data = chart_series|default({'labels': [], 'parties': [], 'votes': [], 'percentages': []}) %}
+{% if _chart_data.labels %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6" id="results-visualizations">
+
+    <!-- Pie / Doughnut Chart Card -->
+    <div class="vireo-card p-6 flex flex-col justify-between">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+            <div>
+                <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fas fa-chart-pie text-emerald-500 text-sm"></i>
+                    <span>Vote Share Distribution</span>
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Candidate vote percentage share</p>
+            </div>
+            <div class="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-[#192238] border border-slate-200/70 dark:border-[#1e283d] self-start">
+                <button type="button" id="btn-pie-mode" onclick="setResultsPieStyle('pie')"
+                        class="px-3 py-1 rounded-lg text-[11px] font-bold transition bg-emerald-500 text-white shadow-xs">
+                    Pie
+                </button>
+                <button type="button" id="btn-doughnut-mode" onclick="setResultsPieStyle('doughnut')"
+                        class="px-3 py-1 rounded-lg text-[11px] font-bold transition text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                    Doughnut
+                </button>
+            </div>
+        </div>
+
+        <div class="relative h-64 w-full flex items-center justify-center">
+            <canvas id="results-pie-canvas" aria-label="Candidate vote share pie chart"></canvas>
+            {% if (total_votes|default(0)) == 0 %}
+            <div class="absolute inset-0 flex flex-col items-center justify-center bg-slate-50/75 dark:bg-[#131929]/75 rounded-2xl backdrop-blur-[1px]">
+                <i class="fas fa-chart-pie text-2xl text-slate-300 dark:text-slate-600 mb-2"></i>
+                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">No votes recorded yet for this election.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Candidate Color Legend -->
+        <div id="results-chart-legend" class="mt-5 pt-4 border-t border-slate-100 dark:border-[#1e283d] grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            {% set palette = ['#10b981', '#06b6d4', '#8b5cf6', '#f59e0b', '#f43f5e', '#3b82f6', '#ec4899', '#14b8a6'] %}
+            {% for result in results %}
+            {% set color = palette[loop.index0 % (palette|length)] %}
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50/60 dark:bg-[#192238]/40 border border-slate-100 dark:border-[#1e283d]">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ color }};"></span>
+                    <span class="font-semibold text-slate-800 dark:text-slate-200 truncate">{{ result.candidate.name }}</span>
+                </div>
+                <span class="font-mono font-bold text-slate-900 dark:text-white shrink-0">
+                    {{ result.votes }} ({{ '%.1f'|format(result.percentage|default(0)) }}%)
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Bar Graph Card -->
+    <div class="vireo-card p-6 flex flex-col justify-between">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+            <div>
+                <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fas fa-chart-column text-cyan-500 text-sm"></i>
+                    <span>Candidate Vote Comparison</span>
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Vote count breakdown across candidates</p>
+            </div>
+            <div class="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-[#192238] border border-slate-200/70 dark:border-[#1e283d] self-start">
+                <button type="button" id="btn-bar-vertical" onclick="setResultsBarAxis('x')"
+                        class="px-3 py-1 rounded-lg text-[11px] font-bold transition bg-cyan-500 text-white shadow-xs">
+                    Vertical
+                </button>
+                <button type="button" id="btn-bar-horizontal" onclick="setResultsBarAxis('y')"
+                        class="px-3 py-1 rounded-lg text-[11px] font-bold transition text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                    Horizontal
+                </button>
+            </div>
+        </div>
+
+        <div class="relative h-72 w-full">
+            <canvas id="results-bar-canvas" aria-label="Candidate vote comparison bar graph"></canvas>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-slate-100 dark:border-[#1e283d] flex items-center justify-between text-xs text-slate-400">
+            <span class="flex items-center gap-1.5">
+                <i class="fas fa-shield-halved text-emerald-500"></i>
+                <span>SHA-256 Validated</span>
+            </span>
+            <span class="font-mono font-bold text-slate-700 dark:text-slate-300">
+                Total Ballots: {{ total_votes|default(0) }}
+            </span>
+        </div>
+    </div>
+
+</div>
+
+<script id="results-chart-payload" type="application/json">{{ _chart_data|tojson }}</script>
+<script id="chartjs-cdn-script" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+    const PALETTE = ['#10b981', '#06b6d4', '#8b5cf6', '#f59e0b', '#f43f5e', '#3b82f6', '#ec4899', '#14b8a6'];
+    let pieStyle = 'pie';
+    let barAxis = 'x';
+    let pieChartInstance = null;
+    let barChartInstance = null;
+
+    function getSeries() {
+        const payloadEl = document.getElementById('results-chart-payload');
+        if (!payloadEl) return { labels: [], parties: [], votes: [], percentages: [] };
+        try {
+            return JSON.parse(payloadEl.textContent || '{}');
+        } catch (err) {
+            return { labels: [], parties: [], votes: [], percentages: [] };
+        }
+    }
+
+    function isDarkMode() {
+        return document.documentElement.classList.contains('dark');
+    }
+
+    function updateToggleButtons() {
+        const pieBtn = document.getElementById('btn-pie-mode');
+        const dntBtn = document.getElementById('btn-doughnut-mode');
+        const vBtn = document.getElementById('btn-bar-vertical');
+        const hBtn = document.getElementById('btn-bar-horizontal');
+        const activePie = ['bg-emerald-500', 'text-white', 'shadow-xs'];
+        const activeBar = ['bg-cyan-500', 'text-white', 'shadow-xs'];
+        const inactive = ['text-slate-500', 'dark:text-slate-400'];
+
+        if (pieBtn && dntBtn) {
+            if (pieStyle === 'pie') {
+                pieBtn.classList.add(...activePie); pieBtn.classList.remove(...inactive);
+                dntBtn.classList.remove(...activePie); dntBtn.classList.add(...inactive);
+            } else {
+                dntBtn.classList.add(...activePie); dntBtn.classList.remove(...inactive);
+                pieBtn.classList.remove(...activePie); pieBtn.classList.add(...inactive);
+            }
+        }
+        if (vBtn && hBtn) {
+            if (barAxis === 'x') {
+                vBtn.classList.add(...activeBar); vBtn.classList.remove(...inactive);
+                hBtn.classList.remove(...activeBar); hBtn.classList.add(...inactive);
+            } else {
+                hBtn.classList.add(...activeBar); hBtn.classList.remove(...inactive);
+                vBtn.classList.remove(...activeBar); vBtn.classList.add(...inactive);
+            }
+        }
+    }
+
+    function drawFallbackPie(canvas, data, colors) {
+        const ctx = canvas.getContext('2d');
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const w = Math.max(240, Math.floor(rect.width || 320));
+        const h = Math.max(220, Math.floor(rect.height || 250));
+        canvas.width = w;
+        canvas.height = h;
+        ctx.clearRect(0, 0, w, h);
+
+        const total = data.votes.reduce((a, b) => a + b, 0);
+        if (total <= 0) return;
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const radius = Math.min(w, h) * 0.38;
+        let angle = -Math.PI / 2;
+
+        data.votes.forEach(function(val, idx) {
+            const slice = (val / total) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, radius, angle, angle + slice);
+            ctx.closePath();
+            ctx.fillStyle = colors[idx];
+            ctx.fill();
+            angle += slice;
+        });
+
+        if (pieStyle === 'doughnut') {
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius * 0.56, 0, Math.PI * 2);
+            ctx.fillStyle = isDarkMode() ? '#0f172a' : '#ffffff';
+            ctx.fill();
+        }
+    }
+
+    function drawFallbackBar(canvas, data, colors) {
+        const ctx = canvas.getContext('2d');
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const w = Math.max(280, Math.floor(rect.width || 360));
+        const h = Math.max(240, Math.floor(rect.height || 280));
+        canvas.width = w;
+        canvas.height = h;
+        ctx.clearRect(0, 0, w, h);
+
+        const count = data.labels.length;
+        if (!count) return;
+        const maxVotes = Math.max(1, ...data.votes);
+        const textColor = isDarkMode() ? '#cbd5e1' : '#334155';
+        const padLeft = barAxis === 'y' ? 95 : 36;
+        const padBottom = 34;
+        const padTop = 20;
+        const padRight = 24;
+        const plotW = Math.max(80, w - padLeft - padRight);
+        const plotH = Math.max(80, h - padTop - padBottom);
+
+        ctx.font = '600 11px sans-serif';
+        if (barAxis === 'x') {
+            const slot = plotW / count;
+            const barW = Math.min(48, slot * 0.58);
+            data.votes.forEach(function(v, i) {
+                const bh = (v / maxVotes) * (plotH - 12);
+                const x = padLeft + i * slot + (slot - barW) / 2;
+                const y = padTop + plotH - bh;
+                ctx.fillStyle = colors[i];
+                ctx.fillRect(x, y, barW, bh);
+                ctx.fillStyle = textColor;
+                ctx.textAlign = 'center';
+                ctx.fillText(String(v), x + barW / 2, y - 5);
+                const label = data.labels[i].length > 10 ? data.labels[i].slice(0, 9) + '…' : data.labels[i];
+                ctx.fillText(label, x + barW / 2, h - 12);
+            });
+        } else {
+            const slot = plotH / count;
+            const barH = Math.min(28, slot * 0.58);
+            data.votes.forEach(function(v, i) {
+                const bw = (v / maxVotes) * (plotW - 24);
+                const y = padTop + i * slot + (slot - barH) / 2;
+                ctx.fillStyle = colors[i];
+                ctx.fillRect(padLeft, y, bw, barH);
+                ctx.fillStyle = textColor;
+                ctx.textAlign = 'right';
+                const label = data.labels[i].length > 12 ? data.labels[i].slice(0, 11) + '…' : data.labels[i];
+                ctx.fillText(label, padLeft - 8, y + barH / 2 + 4);
+                ctx.textAlign = 'left';
+                ctx.fillText(String(v), padLeft + bw + 6, y + barH / 2 + 4);
+            });
+        }
+    }
+
+    function renderCharts() {
+        updateToggleButtons();
+        const data = getSeries();
+        if (!data.labels || !data.labels.length) return;
+
+        const pieCanvas = document.getElementById('results-pie-canvas');
+        const barCanvas = document.getElementById('results-bar-canvas');
+        if (!pieCanvas || !barCanvas) return;
+
+        const colors = data.labels.map(function(_, idx) { return PALETTE[idx % PALETTE.length]; });
+        const totalVotes = data.votes.reduce(function(sum, v) { return sum + v; }, 0);
+
+        if (typeof window.Chart === 'undefined') {
+            drawFallbackPie(pieCanvas, data, colors);
+            drawFallbackBar(barCanvas, data, colors);
+            return;
+        }
+
+        const dark = isDarkMode();
+        const textColor = dark ? '#cbd5e1' : '#334155';
+        const gridColor = dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
+        const borderColor = dark ? '#0f172a' : '#ffffff';
+
+        if (pieChartInstance) pieChartInstance.destroy();
+        if (barChartInstance) barChartInstance.destroy();
+
+        const pieValues = totalVotes > 0 ? data.votes : data.labels.map(function() { return 1; });
+        const pieBg = totalVotes > 0 ? colors : data.labels.map(function() { return dark ? '#1e293b' : '#e2e8f0'; });
+
+        pieChartInstance = new window.Chart(pieCanvas, {
+            type: pieStyle,
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    data: pieValues,
+                    backgroundColor: pieBg,
+                    borderColor: borderColor,
+                    borderWidth: 2,
+                    hoverOffset: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: pieStyle === 'doughnut' ? '58%' : '0%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        enabled: totalVotes > 0,
+                        callbacks: {
+                            label: function(ctx) {
+                                const idx = ctx.dataIndex;
+                                const votes = data.votes[idx] || 0;
+                                const pct = (data.percentages[idx] || 0).toFixed(1);
+                                const party = data.parties[idx] || '';
+                                return ` ${ctx.label} (${party}): ${votes} (${pct}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        barChartInstance = new window.Chart(barCanvas, {
+            type: 'bar',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    label: 'Votes',
+                    data: data.votes,
+                    backgroundColor: colors,
+                    borderRadius: 8,
+                    borderSkipped: false,
+                    maxBarThickness: 48
+                }]
+            },
+            options: {
+                indexAxis: barAxis,
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(ctx) {
+                                const idx = ctx.dataIndex;
+                                const votes = data.votes[idx] || 0;
+                                const pct = (data.percentages[idx] || 0).toFixed(1);
+                                return ` ${votes} (${pct}%)`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: barAxis === 'y',
+                        ticks: { color: textColor, precision: 0, font: { size: 11, weight: '600' } },
+                        grid: { color: barAxis === 'y' ? gridColor : 'transparent' }
+                    },
+                    y: {
+                        beginAtZero: barAxis === 'x',
+                        ticks: { color: textColor, precision: 0, font: { size: 11, weight: '600' } },
+                        grid: { color: barAxis === 'x' ? gridColor : 'transparent' }
+                    }
+                }
+            }
+        });
+    }
+
+    window.setResultsPieStyle = function(style) {
+        pieStyle = style === 'doughnut' ? 'doughnut' : 'pie';
+        renderCharts();
+    };
+
+    window.setResultsBarAxis = function(axis) {
+        barAxis = axis === 'y' ? 'y' : 'x';
+        renderCharts();
+    };
+
+    function bootCharts() {
+        renderCharts();
+        const cdnScript = document.getElementById('chartjs-cdn-script');
+        if (cdnScript) {
+            cdnScript.addEventListener('load', renderCharts);
+            cdnScript.addEventListener('error', renderCharts);
+        }
+        window.addEventListener('load', renderCharts);
+        if (typeof MutationObserver !== 'undefined') {
+            new MutationObserver(function() { renderCharts(); })
+                .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        }
+        window.addEventListener('smart-elect:lang-changed', renderCharts);
+        window.addEventListener('resize', function() {
+            if (typeof window.Chart === 'undefined') renderCharts();
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() { setTimeout(bootCharts, 60); });
+    } else {
+        setTimeout(bootCharts, 60);
+    }
+})();
+</script>
+{% endif %}

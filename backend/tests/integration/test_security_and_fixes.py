@@ -606,3 +606,97 @@ def test_mail_forwarding_for_new_election_and_password_reset(monkeypatch):
         }, follow_redirects=True)
         assert login_resp.status_code == 200
         assert b'Login successful' in login_resp.data
+
+
+def test_voter_results_hub_charts_and_sidebar_menu():
+    import json
+    import re
+
+    app = create_app(TestConfig)
+    with app.app_context():
+        db.create_all()
+        now = datetime.now()
+        v1 = User(email='res_v1@example.com', first_name='Vone', last_name='Voter', national_id='RV1', is_verified=True)
+        v1.set_password('Pass1234')
+        v2 = User(email='res_v2@example.com', first_name='Vtwo', last_name='Voter', national_id='RV2', is_verified=True)
+        v2.set_password('Pass1234')
+        v3 = User(email='res_v3@example.com', first_name='Vthree', last_name='Voter', national_id='RV3', is_verified=True)
+        v3.set_password('Pass1234')
+
+        active_el = Election(
+            title='Open Live Election',
+            description='Still accepting votes',
+            start_date=now - timedelta(hours=1),
+            end_date=now + timedelta(days=2),
+            is_active=True,
+        )
+        ended_el = Election(
+            title='Concluded City Election',
+            description='Final certified tally',
+            start_date=now - timedelta(days=3),
+            end_date=now - timedelta(hours=1),
+            is_active=False,
+        )
+        db.session.add_all([v1, v2, v3, active_el, ended_el])
+        db.session.commit()
+
+        c1 = Candidate(name='Alice Green', party='Green Alliance', bio='Bio 1', election_id=ended_el.id, verified=True)
+        c2 = Candidate(name='Bob Civic', party='Civic Front', bio='Bio 2', election_id=ended_el.id, verified=True)
+        c_live = Candidate(name='Live Cand', party='Live Party', bio='Bio L', election_id=active_el.id, verified=True)
+        db.session.add_all([c1, c2, c_live])
+        db.session.commit()
+
+        db.session.add_all([
+            Vote(user_id=v1.id, election_id=ended_el.id, candidate_id=c1.id, encrypted_vote='enc1'),
+            Vote(user_id=v2.id, election_id=ended_el.id, candidate_id=c1.id, encrypted_vote='enc2'),
+            Vote(user_id=v3.id, election_id=ended_el.id, candidate_id=c2.id, encrypted_vote='enc3'),
+            Vote(user_id=v1.id, election_id=active_el.id, candidate_id=c_live.id, encrypted_vote='enc_live'),
+        ])
+        db.session.commit()
+        active_id, ended_id = active_el.id, ended_el.id
+
+    with app.test_client() as client:
+        # Unauthenticated redirects to login
+        unauth = client.get('/results', follow_redirects=False)
+        assert unauth.status_code == 302
+        assert '/auth/login' in unauth.headers.get('Location', '')
+
+        client.post('/auth/login', data={'email': 'res_v1@example.com', 'password': 'Pass1234'})
+
+        # Sidebar order: Active Ballots followed directly by Results
+        dash_html = client.get('/dashboard').data.decode('utf-8')
+        sidebar = re.search(r'<nav id="sidebar-nav".*?</nav>', dash_html, re.S).group(0)
+        pos_ballots = sidebar.index('href="/elections"')
+        pos_results = sidebar.index('href="/results"')
+        pos_guide = sidebar.index('href="/help"')
+        assert pos_ballots < pos_results < pos_guide
+
+        # Voter results hub renders concluded election with Pie & Bar chart series
+        res = client.get('/results')
+        assert res.status_code == 200
+        html = res.data.decode('utf-8')
+        assert 'id="results-pie-canvas"' in html
+        assert 'id="results-bar-canvas"' in html
+        assert 'Alice Green' in html and 'Bob Civic' in html
+        assert 'Vote Share Distribution' in html
+        assert 'Candidate Vote Comparison' in html
+        payload_match = re.search(r'<script id="results-chart-payload" type="application/json">(.*?)</script>', html, re.S)
+        assert payload_match
+        chart_data = json.loads(payload_match.group(1))
+        assert chart_data['labels'] == ['Alice Green', 'Bob Civic']
+        assert chart_data['votes'] == [2, 1]
+        assert chart_data['percentages'] == [66.67, 33.33]
+
+        # Voter cannot peek at active (unended) election tallies via query param
+        peek = client.get(f'/results?election_id={active_id}')
+        assert peek.status_code == 200
+        peek_html = peek.data.decode('utf-8')
+        assert 'Results will be available after the election ends.' in peek_html
+        assert 'Live Cand' not in peek_html
+
+        # Individual election results page also renders chart canvases
+        ind = client.get(f'/election/{ended_id}/results')
+        assert ind.status_code == 200
+        ind_html = ind.data.decode('utf-8')
+        assert 'id="results-pie-canvas"' in ind_html
+        assert 'id="results-bar-canvas"' in ind_html

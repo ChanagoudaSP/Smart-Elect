@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+
+{% block title %}Election Results & Analytics{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- Top Breadcrumb & Page Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-xs text-slate-400 font-medium mb-1">
+                <a href="{{ url_for('main.dashboard') }}" class="hover:text-emerald-500 transition">Voter Portal</a>
+                <span>&gt;</span>
+                <span>Results</span>
+            </div>
+            <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Election Results &amp; Analytics</h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Explore interactive vote share pie charts, candidate bar graphs, and certified tallies.
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3 self-start sm:self-auto flex-wrap">
+            <a href="{{ url_for('main.dashboard') }}" class="btn-vireo-secondary flex items-center gap-2 text-xs">
+                <i class="fas fa-arrow-left text-slate-400"></i>
+                <span>Back to Dashboard</span>
+            </a>
+            <a href="{{ url_for('main.elections') }}" class="btn-vireo-primary flex items-center gap-2 text-xs">
+                <i class="fas fa-check-to-slot text-xs"></i>
+                <span>Active Ballots</span>
+            </a>
+        </div>
+    </div>
+
+    {% if viewable_elections %}
+    <!-- Election Selector Bar -->
+    <div class="vireo-card p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="min-w-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono block mb-1">Select Concluded Election</span>
+            <div class="flex items-center gap-2 flex-wrap">
+                {% for el in viewable_elections %}
+                <a href="{{ url_for('main.results', election_id=el.id) }}"
+                   class="px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2 {% if selected_election and el.id == selected_election.id %}bg-emerald-500 text-white border-emerald-500 shadow-xs{% else %}bg-slate-50/70 dark:bg-[#192238]/60 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-[#1e283d] hover:border-emerald-500/40{% endif %}">
+                    <i class="fas fa-chart-pie text-[11px]"></i>
+                    <span>{{ el.title }}</span>
+                    {% if el.is_currently_active %}
+                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-white/20 uppercase">Live</span>
+                    {% endif %}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        {% if selected_election %}
+        <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
+            {% if selected_election.is_currently_active %}
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border border-emerald-500/20">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> Live
+            </span>
+            {% else %}
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border border-emerald-500/20">
+                <i class="fas fa-check-circle text-xs"></i> Certified Final
+            </span>
+            {% endif %}
+
+            {% if current_user.is_admin %}
+            <a href="{{ url_for('admin.download_results', id=selected_election.id, format='csv') }}" class="btn-vireo-secondary text-xs">
+                <i class="fas fa-download text-xs"></i>
+                <span>Download CSV</span>
+            </a>
+            {% elif not selected_election.is_currently_active and selected_election.end_date <= now %}
+            <a href="{{ url_for('main.download_results', election_id=selected_election.id, format='csv') }}" class="btn-vireo-secondary text-xs">
+                <i class="fas fa-download text-xs"></i>
+                <span>Download CSV</span>
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    {% if selected_election %}
+    <!-- Summary KPI Strip -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="vireo-card p-5">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-mono">Total Votes Cast</span>
+                <span class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-xs">
+                    <i class="fas fa-check-to-slot"></i>
+                </span>
+            </div>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white font-mono">{{ total_votes }}</p>
+            <p class="text-[11px] text-slate-400 mt-1 truncate">{{ selected_election.title }}</p>
+        </div>
+
+        <div class="vireo-card p-5">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-mono">
+                    {% if selected_election.is_currently_active %}Leading{% else %}Winner{% endif %}
+                </span>
+                <span class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center text-xs">
+                    <i class="fas fa-trophy"></i>
+                </span>
+            </div>
+            {% if winner %}
+            <p class="text-lg font-extrabold text-slate-900 dark:text-white truncate">{{ winner.candidate.name }}</p>
+            <p class="text-[11px] text-emerald-500 font-semibold mt-1">{{ winner.candidate.party }} &middot; {{ '%.1f'|format(winner.percentage|default(0)) }}%</p>
+            {% else %}
+            <p class="text-lg font-extrabold text-slate-400">No Votes Yet</p>
+            <p class="text-[11px] text-slate-400 mt-1">Awaiting ballots</p>
+            {% endif %}
+        </div>
+
+        <div class="vireo-card p-5">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-mono">Winning Margin</span>
+                <span class="w-8 h-8 rounded-xl bg-cyan-500/10 text-cyan-500 flex items-center justify-center text-xs">
+                    <i class="fas fa-chart-line"></i>
+                </span>
+            </div>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white font-mono">+{{ margin }}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Vote lead over next candidate</p>
+        </div>
+
+        <div class="vireo-card p-5">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-mono">Candidates</span>
+                <span class="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center text-xs">
+                    <i class="fas fa-users"></i>
+                </span>
+            </div>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white font-mono">{{ results|length }}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Ended {{ selected_election.end_date.strftime('%b %d, %Y') }}</p>
+        </div>
+    </div>
+
+    <!-- Interactive Pie Chart & Bar Graph -->
+    {% include "components/results_charts.html" %}
+
+    <!-- Tabulated Standings Card -->
+    <div class="vireo-card overflow-hidden">
+        <div class="p-6 border-b border-slate-100 dark:border-[#1e283d] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h3 class="text-base font-bold text-slate-900 dark:text-white">Results Summary</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Tabulated tally of certified votes recorded per candidate</p>
+            </div>
+            <a href="{{ url_for('main.view_results', id=selected_election.id) }}" class="btn-vireo-secondary text-xs self-start sm:self-auto">
+                <i class="fas fa-arrow-up-right-from-square text-[10px]"></i>
+                <span>Official Results</span>
+            </a>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-slate-100 dark:border-[#1e283d] text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50 dark:bg-[#131929]/50">
+                        <th class="px-6 py-3.5">Rank</th>
+                        <th class="px-6 py-3.5">Candidate</th>
+                        <th class="px-6 py-3.5">Party</th>
+                        <th class="px-6 py-3.5">Votes</th>
+                        <th class="px-6 py-3.5">Percentage</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-[#1e283d] text-xs">
+                    {% if results %}
+                    {% for result in results %}
+                    <tr class="hover:bg-slate-50/50 dark:hover:bg-[#192238]/50 transition">
+                        <td class="px-6 py-4">
+                            {% if loop.first and result.votes > 0 %}
+                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 text-xs font-bold">
+                                <i class="fas fa-trophy"></i>
+                            </span>
+                            {% else %}
+                            <span class="text-xs font-mono font-bold text-slate-400">{{ loop.index }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 font-bold text-slate-900 dark:text-white">{{ result.candidate.name }}</td>
+                        <td class="px-6 py-4 text-slate-500 dark:text-slate-400 font-medium">{{ result.candidate.party }}</td>
+                        <td class="px-6 py-4 font-mono font-bold text-slate-900 dark:text-white">{{ result.votes }}</td>
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-32 h-2 rounded-full bg-slate-100 dark:bg-[#1e283d] overflow-hidden">
+                                    <div class="result-bar h-full rounded-full bg-emerald-500 transition-all duration-700"
+                                         style="width: 0%"
+                                         data-width="{{ '%.1f'|format(result.percentage|default(0)) }}%"></div>
+                                </div>
+                                <span class="font-mono text-xs font-bold text-slate-900 dark:text-white">{{ '%.1f'|format(result.percentage|default(0)) }}%</span>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-8 text-center text-slate-400">No candidates registered for this election.</td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <!-- Empty State When No Concluded Elections Exist Yet -->
+    <div class="vireo-card p-10 text-center space-y-4">
+        <div class="w-16 h-16 rounded-2xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center justify-center text-2xl mx-auto">
+            <i class="fas fa-chart-pie"></i>
+        </div>
+        <div class="max-w-lg mx-auto">
+            <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">No Concluded Elections Yet</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2">
+                To protect ballot integrity, interactive pie charts, bar graphs, and certified vote tallies are published automatically once an election concludes.
+            </p>
+        </div>
+
+        {% if ongoing_elections or upcoming_elections %}
+        <div class="max-w-3xl mx-auto pt-4 text-left grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {% for el in ongoing_elections %}
+            <div class="p-4 rounded-2xl bg-slate-50/60 dark:bg-[#192238]/40 border border-slate-100 dark:border-[#1e283d] flex flex-col justify-between gap-3">
+                <div>
+                    <span class="badge-vireo-new mb-2 inline-block">ACTIVE NOW</span>
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ el.title }}</h3>
+                    <p class="text-xs text-slate-400 font-mono mt-1">
+                        Results unlock {{ el.end_date.strftime('%b %d, %Y') }} at {{ el.end_date|format_time }}
+                    </p>
+                </div>
+                <a href="{{ url_for('main.election_detail', id=el.id) }}" class="btn-vireo-primary text-xs text-center">
+                    Vote Now
+                </a>
+            </div>
+            {% endfor %}
+            {% for el in upcoming_elections %}
+            <div class="p-4 rounded-2xl bg-slate-50/60 dark:bg-[#192238]/40 border border-slate-100 dark:border-[#1e283d] flex flex-col justify-between gap-3">
+                <div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/15 text-purple-400 border border-purple-500/30 mb-2 inline-block">UPCOMING</span>
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ el.title }}</h3>
+                    <p class="text-xs text-slate-400 font-mono mt-1">
+                        Ends {{ el.end_date.strftime('%b %d, %Y') }} at {{ el.end_date|format_time }}
+                    </p>
+                </div>
+                <a href="{{ url_for('main.election_detail', id=el.id) }}" class="btn-vireo-secondary text-xs text-center">
+                    Preview
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.result-bar').forEach(function (bar) {
+            var targetWidth = bar.getAttribute('data-width');
+            if (targetWidth) {
+                requestAnimationFrame(function () {
+                    bar.style.width = targetWidth;
+                });
+            }
+        });
+    });
+</script>
+{% endblock %}

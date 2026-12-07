@@ -133,6 +133,11 @@
         </div>
     </div>
 
+    <!-- Interactive Pie Chart & Bar Graph -->
+    {% if results %}
+    {% include "components/results_charts.html" %}
+    {% endif %}
+
     <!-- Candidate Performance Cards (Result Analysis) -->
     {% if results %}
     <div>
