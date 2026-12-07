@@ -2,6 +2,7 @@ import email.utils
 import json
 import logging
 import re
+import urllib.error
 import urllib.request
 from flask import current_app, has_request_context, render_template, request
 from flask_mail import Message
@@ -71,9 +72,13 @@ def _post_json_https(url: str, headers: dict, payload: dict):
         headers=req_headers,
         method='POST',
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        if resp.status >= 400:
-            raise RuntimeError(f"Email API returned HTTP {resp.status}")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            if resp.status >= 400:
+                raise RuntimeError(f"Email API returned HTTP {resp.status}")
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode('utf-8', errors='replace').strip()
+        raise RuntimeError(f"Email API HTTP {err.code}: {detail or err.reason}") from err
 
 
 def _send_via_https_api(app, msg: Message) -> bool:
@@ -142,12 +147,23 @@ def _send_via_https_api(app, msg: Message) -> bool:
 
 
 def send_email_message(app, msg: Message):
-    """Send a Message via HTTPS API (if configured) or SMTP, respecting MAIL_SUPPRESS_SEND."""
+    """Send a Message via HTTPS API (if configured), falling back to SMTP when configured."""
     if app.config.get('MAIL_SUPPRESS_SEND') or app.config.get('TESTING'):
         mail.send(msg)
         return
-    if _send_via_https_api(app, msg):
-        return
+    try:
+        if _send_via_https_api(app, msg):
+            return
+    except Exception as api_err:
+        has_smtp = bool(app.config.get('MAIL_USERNAME') and app.config.get('MAIL_PASSWORD'))
+        if not has_smtp:
+            raise
+        logger.warning(f"HTTPS email API failed ({api_err}); falling back to SMTP.")
+        try:
+            mail.send(msg)
+            return
+        except Exception as smtp_err:
+            raise RuntimeError(f"HTTPS API failed ({api_err}); SMTP fallback failed ({smtp_err})") from smtp_err
     mail.send(msg)
 
 

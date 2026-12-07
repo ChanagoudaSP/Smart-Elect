@@ -700,3 +700,44 @@ def test_voter_results_hub_charts_and_sidebar_menu():
         ind_html = ind.data.decode('utf-8')
         assert 'id="results-pie-canvas"' in ind_html
         assert 'id="results-bar-canvas"' in ind_html
+
+
+def test_https_email_api_failure_falls_back_to_smtp(monkeypatch):
+    import io as pyio
+    import urllib.error
+    from flask_mail import Message
+    from backend.src.extensions import mail
+    from backend.src.services import email_notifications
+
+    class DualTransportConfig(TestConfig):
+        SENDGRID_API_KEY = 'invalid-sg-key'
+        BREVO_API_KEY = ''
+        RESEND_API_KEY = ''
+        MAIL_USERNAME = 'sender@example.com'
+        MAIL_PASSWORD = 'app-password'
+        MAIL_DEFAULT_SENDER = '"Smart-Elect" <sender@example.com>'
+        MAIL_SUPPRESS_SEND = False
+        TESTING = False
+
+    def fail_urlopen(req, timeout=15):
+        raise urllib.error.HTTPError(
+            req.full_url, 401, 'Unauthorized', {}, pyio.BytesIO(b'{"errors":[{"message":"unauthorized"}]}')
+        )
+
+    smtp_sent = []
+    monkeypatch.setattr(email_notifications.urllib.request, 'urlopen', fail_urlopen)
+    monkeypatch.setattr(mail, 'send', lambda msg: smtp_sent.append(msg))
+    monkeypatch.setattr(email_notifications, 'mail', mail)
+
+    app = create_app(DualTransportConfig)
+    with app.app_context():
+        msg = Message(
+            subject='Fallback Check',
+            recipients=['voter@example.com'],
+            sender=email_notifications.resolve_sender(app),
+            body='Testing fallback delivery',
+        )
+        email_notifications.send_email_message(app, msg)
+
+    assert len(smtp_sent) == 1
+    assert smtp_sent[0].recipients == ['voter@example.com']
