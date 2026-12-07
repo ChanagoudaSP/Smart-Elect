@@ -145,11 +145,6 @@
                                 </span>
                                 <span class="badge-vireo-hot">LIVE</span>
                             </a>
-                            <a href="{{ url_for('main.profile') }}"
-                               class="vireo-nav-item flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint == 'main.profile' %}active{% endif %}">
-                                <i class="fas fa-face-viewfinder text-sm text-slate-400"></i>
-                                <span data-i18n="nav_face_profile">Face ID Profile</span>
-                            </a>
                             <a href="{{ url_for('main.knowledge_base') }}"
                                class="vireo-nav-item flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold {% if request.endpoint == 'main.knowledge_base' %}active{% endif %}">
                                 <i class="fas fa-circle-question text-sm text-slate-400"></i>
@@ -204,7 +199,7 @@
             <!-- Right: Status, Mode Switcher, Notifications, Actions -->
             <div class="flex items-center gap-3">
                 <!-- Language Switcher -->
-                <div class="relative hidden sm:block">
+                <div class="relative">
                     <button id="lang-switcher-btn" type="button" onclick="toggleLangDropdown(event)"
                             class="h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-[11px] font-mono font-bold text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#192238] transition"
                             title="Select Language" data-i18n-title="title_select_lang">
@@ -265,9 +260,11 @@
                         <!-- Top Header Profile Strip -->
                         <div class="p-5 border-b border-slate-100 dark:border-[#1e283d] bg-gradient-to-b from-emerald-500/10 via-transparent to-transparent">
                             <div class="flex items-center gap-3">
-                                <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 dark:text-emerald-400 flex items-center justify-center font-extrabold text-sm shrink-0">
+                                <a href="{{ url_for('main.profile') }}"
+                                   title="Face ID Profile" data-i18n-title="nav_face_profile"
+                                   class="w-11 h-11 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 hover:border-emerald-400 text-emerald-500 dark:text-emerald-400 flex items-center justify-center font-extrabold text-sm shrink-0 transition cursor-pointer">
                                     {{ current_user.first_name[0]|upper }}{{ current_user.last_name[0]|upper }}
-                                </div>
+                                </a>
                                 <div class="min-w-0 flex-1">
                                     <h4 class="text-sm font-extrabold text-slate-900 dark:text-white truncate">
                                         {{ current_user.first_name }} {{ current_user.last_name }}
@@ -315,8 +312,13 @@
                             </div>
                         </div>
 
-                        <!-- Logout Action Directly Below Profile Details -->
-                        <div class="p-4 border-t border-slate-100 dark:border-[#1e283d]">
+                        <!-- Profile & Logout Actions Directly Below Profile Details -->
+                        <div class="p-4 border-t border-slate-100 dark:border-[#1e283d] space-y-2">
+                            <a href="{{ url_for('main.profile') }}"
+                               class="w-full py-2 px-4 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-xs font-bold flex items-center justify-center gap-2 transition {% if request.endpoint == 'main.profile' %}ring-1 ring-emerald-500/40{% endif %}">
+                                <i class="fas fa-face-viewfinder"></i>
+                                <span data-i18n="nav_face_profile">Face ID Profile</span>
+                            </a>
                             <a href="{{ url_for('auth.logout') }}" class="w-full py-2 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/20 text-xs font-bold flex items-center justify-center gap-2 transition">
                                 <i class="fas fa-arrow-right-from-bracket"></i>
                                 <span data-i18n="nav_logout">Logout</span>

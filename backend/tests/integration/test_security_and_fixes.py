@@ -516,3 +516,93 @@ def test_election_notifications_dynamic_url_and_https_email_api(monkeypatch):
         notifs = Notification.query.all()
         assert len(notifs) == 1
         assert notifs[0].user_id == verified_voter.id
+
+
+def test_mail_forwarding_for_new_election_and_password_reset(monkeypatch):
+    import re
+    from backend.src.extensions import mail
+    from backend.src.services import email_notifications
+
+    class SmtpCaptureConfig(TestConfig):
+        APP_BASE_URL = 'https://chanagoudasp.pythonanywhere.com'
+        BREVO_API_KEY = ''
+        RESEND_API_KEY = ''
+        SENDGRID_API_KEY = ''
+        MAIL_USERNAME = 'sender@example.com'
+        MAIL_PASSWORD = 'app-password'
+        MAIL_DEFAULT_SENDER = '"Smart-Elect" <sender@example.com>'
+        MAIL_SUPPRESS_SEND = False
+        TESTING = False
+
+    sent_messages = []
+    monkeypatch.setattr(mail, 'send', lambda msg: sent_messages.append(msg))
+    monkeypatch.setattr(email_notifications, 'mail', mail)
+
+    app = create_app(SmtpCaptureConfig)
+    with app.app_context():
+        db.create_all()
+        admin = User(email='adm_mail@example.com', first_name='Adm', last_name='Boss', national_id='AM1', is_admin=True, is_verified=True)
+        admin.set_password('AdminPass123')
+        v1 = User(email='voter1@example.com', first_name='Vone', last_name='User', national_id='VM1', is_verified=True)
+        v1.set_password('Pass1234')
+        v2 = User(email='voter2@example.com', first_name='Vtwo', last_name='User', national_id='VM2', is_verified=True)
+        v2.set_password('Pass1234')
+        unv = User(email='unverified@example.com', first_name='Unv', last_name='User', national_id='VM3', is_verified=False)
+        unv.set_password('Pass1234')
+        db.session.add_all([admin, v1, v2, unv])
+        db.session.commit()
+
+    with app.test_client() as client:
+        # 1. Admin creates a new election -> emails forwarded to every verified user + admin copy
+        client.post('/auth/login', data={'email': 'adm_mail@example.com', 'password': 'AdminPass123'})
+        start_d = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        end_d = (datetime.now() + timedelta(days=2)).strftime('%Y-%m-%d')
+        resp = client.post('/admin/elections/new', data={
+            'title': 'Broadcast Verification Poll',
+            'description': 'Testing multi-voter mail forwarding',
+            'start_date_date': start_d,
+            'start_date_time': '09:00 AM',
+            'end_date_date': end_d,
+            'end_date_time': '05:00 PM',
+        }, follow_redirects=True)
+        assert resp.status_code == 200
+        assert b'Announcement email sent to 4 recipient(s).' in resp.data
+
+        all_recipients = [addr for msg in sent_messages for addr in msg.recipients]
+        assert 'voter1@example.com' in all_recipients
+        assert 'voter2@example.com' in all_recipients
+        assert 'adm_mail@example.com' in all_recipients
+        assert 'sender@example.com' in all_recipients
+        assert 'unverified@example.com' not in all_recipients
+
+        voter_msg = next(m for m in sent_messages if m.recipients == ['voter1@example.com'])
+        assert 'Vote Now' in voter_msg.html
+        assert 'https://chanagoudasp.pythonanywhere.com/election/' in voter_msg.html
+
+        client.get('/auth/logout')
+
+        # 2. Password reset -> forwards reset link email to both verified & unverified users
+        sent_messages.clear()
+        fp_resp = client.post('/auth/forgot-password', data={'email': 'voter1@example.com'}, follow_redirects=True)
+        assert fp_resp.status_code == 200
+        assert len(sent_messages) == 1
+        assert sent_messages[0].recipients == ['voter1@example.com']
+        match = re.search(r'https://chanagoudasp\.pythonanywhere\.com(/auth/reset-password/[^\s]+)', sent_messages[0].body)
+        assert match, sent_messages[0].body
+
+        # Follow reset link and update password
+        reset_path = match.group(1)
+        rp_resp = client.post(reset_path, data={
+            'password': 'NewStrongPassword123',
+            'confirm_password': 'NewStrongPassword123',
+        }, follow_redirects=True)
+        assert rp_resp.status_code == 200
+        assert b'Password reset successful' in rp_resp.data
+
+        # Confirm login works with new password
+        login_resp = client.post('/auth/login', data={
+            'email': 'voter1@example.com',
+            'password': 'NewStrongPassword123',
+        }, follow_redirects=True)
+        assert login_resp.status_code == 200
+        assert b'Login successful' in login_resp.data
